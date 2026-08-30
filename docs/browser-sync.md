@@ -82,9 +82,11 @@ Concurrent synchronization calls share one active promise, preventing duplicate 
 
 ## Conflict behavior
 
-A Worker `409` marks the queue item and local entity as `conflict`. The item is excluded from automatic retries, and the local encrypted record is preserved.
+A Worker `409` marks the queue item and local entity as `conflict`, and the local encrypted record is preserved. Later synchronization passes may read the remote encrypted payload to distinguish an already-completed identical upload from a genuine conflict, but never overwrite a different payload automatically.
 
 A remote change newer than a locally queued edit produces the same persistent conflict instead of overwriting local data. Automated conflict resolution is intentionally absent because the Worker cannot merge encrypted plaintext. A later UI can offer explicit keep-local, keep-remote, or decrypted manual merge choices.
+
+Retries are idempotent. If a write reached D1 but the browser did not persist its successful response, the next conditional request can receive `409`. LifeGrid then reads the remote encrypted entity and compares its authenticated payload with the queued payload. Identical ciphertext, IV, encryption version, and deletion state prove that the intended write is already stored, so the local revision is repaired and the false conflict is removed. Different encrypted payloads remain unresolved conflicts.
 
 ## Connectivity and interface states
 
@@ -98,7 +100,7 @@ The sidebar status supports:
 
 The status dot changes color and animates during synchronization. Saving profile or journal data triggers a pass without delaying the local success message. The browser `online` event triggers another pass; the `offline` event immediately changes the status.
 
-The service worker does not intercept or cache `/api/*` responses. Static assets use the new `lifegrid-v3` cache and include `api.js` and `sync.js`.
+The service worker does not intercept or cache `/api/*` responses. Static assets use the `lifegrid-v4` cache and include `api.js` and `sync.js`.
 
 ## Implementation steps
 
@@ -113,6 +115,7 @@ The service worker does not intercept or cache `/api/*` responses. Static assets
 9. Add automated API-client tests.
 10. Remove only the inert API fixtures created by the preceding local Worker test.
 11. Run syntax, test, build, dry-run, and whitespace validation.
+12. Diagnose and repair the browser-observed duplicate-request false conflict by making upload acknowledgement idempotent.
 
 ## Commands executed
 
@@ -171,7 +174,7 @@ git status --short
 Recorded result on 2026-08-30:
 
 - syntax checks passed for all browser, Worker, service-worker, script, and test modules;
-- all 15 automated tests passed with zero failures;
+- all 17 automated tests passed with zero failures after the idempotency regression tests were added;
 - the static build completed and included 15 assets;
 - Wrangler `4.127.1` reported `DB` and `ASSETS`, then exited in dry-run mode without uploading;
 - the whitespace check passed;
@@ -194,7 +197,51 @@ Run `npm run dev`, then test with the existing browser profile:
 11. inspect local D1 and confirm it contains ciphertext but no journal text or birth date;
 12. confirm no `/api/*` response was served from the service-worker cache.
 
-This checklist requires a real browser and is not marked complete by Node.js tests.
+This checklist requires a real browser; Node.js tests alone do not mark it complete. The recorded browser result appears below.
+
+### 2026-08-30: idempotent upload acknowledgement regression
+
+After clearing earlier local test metadata and unlocking, the UI reported two conflicts. Read-only inspection showed that D1 had successfully created the encrypted profile and journal entry at revision `1`, while IndexedDB retained queued local records without a confirmed server revision. A repeated create therefore received `409` even though the remote encrypted payload was identical.
+
+The synchronization layer now reconciles both pending and conflicted queue items by fetching the remote entity after `409`. It marks the item synced only when the encrypted payload and operation are identical; otherwise it preserves the conflict. This repair requires no deletion or plaintext comparison.
+
+An initial refresh still executed the pre-repair client from the existing `lifegrid-v3` app-shell cache: the console showed the two expected `PUT 409` responses without the subsequent reconciliation `GET` requests. The service-worker cache was therefore advanced to `lifegrid-v4`. Wrangler must be restarted after rebuilding so the browser can install the updated assets and service worker.
+
+Validation after the repair:
+
+```sh
+for file in js/*.js worker/*.js scripts/*.mjs tests/*.mjs sw.js; do
+  node --check "$file" || exit 1
+done
+npm test
+npm run build
+git diff --check
+git status --short
+```
+
+Recorded result: all syntax checks and all 17 tests passed, the build completed, and the repository checks reported only the intended regression fix, tests, and documentation changes.
+
+### 2026-08-31: local recovery and browser acceptance
+
+Read-only D1 inspection used during conflict diagnosis:
+
+```sh
+npx --yes wrangler@latest d1 execute DB --local \
+  --command="SELECT 'key_config' AS entity, COUNT(*) AS rows_count FROM key_config UNION ALL SELECT 'profile', COUNT(*) FROM encrypted_profile UNION ALL SELECT 'entries', COUNT(*) FROM journal_entries UNION ALL SELECT 'changes', COUNT(*) FROM sync_changes; SELECT id, revision, updated_at FROM encrypted_profile; SELECT entry_date, revision, updated_at, deleted_at FROM journal_entries ORDER BY entry_date;"
+```
+
+The query confirmed that encrypted profile and entry uploads had reached local D1 at revision `1`. Browser-side inspection then showed newer local encrypted payloads without confirmed server timestamps. Because this was a new local-only test database with no second device, the user explicitly approved removing the stale remote test copies:
+
+```sh
+npx --yes wrangler@latest d1 execute DB --local \
+  --command="DELETE FROM sync_changes; DELETE FROM journal_entries; DELETE FROM encrypted_profile; DELETE FROM key_config;"
+npx --yes wrangler@latest d1 execute DB --local \
+  --command="SELECT (SELECT COUNT(*) FROM key_config) AS key_configs, (SELECT COUNT(*) FROM encrypted_profile) AS profiles, (SELECT COUNT(*) FROM journal_entries) AS entries, (SELECT COUNT(*) FROM sync_changes) AS changes;"
+```
+
+Wrangler explicitly reported the local resource and the verification query returned zero for all four tables. The user cleared only the IndexedDB `sync` object store, reloaded, unlocked, and retained the encrypted profile and journal stores. LifeGrid recreated the key configuration and uploaded the current local records. Expected idempotency `409` responses were reconciled, and the sidebar reached the green `Synced` state.
+
+The user subsequently completed the online/offline browser flow successfully: local saves remained available offline, reload preserved IndexedDB data, restored connectivity resumed synchronization, and the interface returned to `Synced`. The manual browser acceptance checklist is therefore recorded as passed on 2026-08-31. Firefox's missing `favicon.ico` response and early-layout warning were cosmetic; no application failure was observed.
 
 ## Production boundary
 

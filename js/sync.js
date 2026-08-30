@@ -19,7 +19,7 @@ const PROFILE_QUEUE_KEY = "queue:profile";
 const entryQueueKey = entryDate => `queue:entry:${entryDate}`;
 let activeSync = null;
 
-function sameEncrypted(left, right) {
+export function sameEncrypted(left, right) {
   return left?.ciphertext === right?.ciphertext
     && left?.iv === right?.iv
     && left?.encryptionVersion === right?.encryptionVersion;
@@ -125,6 +125,38 @@ async function markConflict(queue, currentRevision) {
   }
 }
 
+async function confirmProfileUpload(record, profile, queue) {
+  const current = await getSettingsRecord();
+  const unchanged = current?.updatedAt === record.updatedAt
+    && sameEncrypted(current?.encrypted, record.encrypted);
+  if (current) {
+    await saveSettingsRecord({
+      ...current,
+      revision: profile.revision,
+      serverUpdatedAt: profile.updatedAt,
+      syncStatus: unchanged ? "synced" : "pending"
+    });
+  }
+  if (unchanged) await deleteSyncRecord(queue.key);
+}
+
+async function confirmEntryUpload(record, entry, queue) {
+  const current = await getEntryRecord(record.entryDate);
+  const unchanged = current?.updatedAt === record.updatedAt
+    && current?.deletedAt === record.deletedAt
+    && sameEncrypted(current?.encrypted, record.encrypted);
+  if (current) {
+    await saveEntryRecord({
+      ...current,
+      revision: entry.revision,
+      serverUpdatedAt: entry.updatedAt,
+      deletedAt: entry.deletedAt,
+      syncStatus: unchanged ? "synced" : "pending"
+    });
+  }
+  if (unchanged) await deleteSyncRecord(queue.key);
+}
+
 async function pushProfile(queue, api) {
   const record = await getSettingsRecord();
   if (!record?.encrypted) return deleteSyncRecord(queue.key);
@@ -133,19 +165,14 @@ async function pushProfile(queue, api) {
       expectedRevision: record.serverUpdatedAt ? record.revision : null,
       encrypted: record.encrypted
     });
-    const current = await getSettingsRecord();
-    const unchanged = current?.updatedAt === record.updatedAt && sameEncrypted(current?.encrypted, record.encrypted);
-    if (current) {
-      await saveSettingsRecord({
-        ...current,
-        revision: profile.revision,
-        serverUpdatedAt: profile.updatedAt,
-        syncStatus: unchanged ? "synced" : "pending"
-      });
-    }
-    if (unchanged) await deleteSyncRecord(queue.key);
+    await confirmProfileUpload(record, profile, queue);
   } catch (error) {
     if (error instanceof ApiError && error.status === 409) {
+      const { profile } = await api.getProfile();
+      if (sameEncrypted(profile.encrypted, record.encrypted)) {
+        await confirmProfileUpload(record, profile, queue);
+        return;
+      }
       await markConflict(queue, error.details?.currentRevision ?? null);
       return;
     }
@@ -166,22 +193,15 @@ async function pushEntry(queue, api) {
         clientUpdatedAt: record.updatedAt,
         encrypted: record.encrypted
       });
-    const current = await getEntryRecord(record.entryDate);
-    const unchanged = current?.updatedAt === record.updatedAt
-      && current?.deletedAt === record.deletedAt
-      && sameEncrypted(current?.encrypted, record.encrypted);
-    if (current) {
-      await saveEntryRecord({
-        ...current,
-        revision: entry.revision,
-        serverUpdatedAt: entry.updatedAt,
-        deletedAt: entry.deletedAt,
-        syncStatus: unchanged ? "synced" : "pending"
-      });
-    }
-    if (unchanged) await deleteSyncRecord(queue.key);
+    await confirmEntryUpload(record, entry, queue);
   } catch (error) {
     if (error instanceof ApiError && error.status === 409) {
+      const { entry } = await api.getEntry(record.entryDate);
+      const sameOperation = queue.operation === "delete" ? Boolean(entry.deletedAt) : !entry.deletedAt;
+      if (sameOperation && sameEncrypted(entry.encrypted, record.encrypted)) {
+        await confirmEntryUpload(record, entry, queue);
+        return;
+      }
       await markConflict(queue, error.details?.currentRevision ?? null);
       return;
     }
@@ -191,7 +211,8 @@ async function pushEntry(queue, api) {
 
 async function pushPending(api) {
   const queue = (await getAllSyncRecords())
-    .filter(record => record.key.startsWith("queue:") && record.status === "pending")
+    .filter(record => record.key.startsWith("queue:")
+      && (record.status === "pending" || record.status === "conflict"))
     .sort((left, right) => left.queuedAt.localeCompare(right.queuedAt));
   for (const item of queue) {
     if (item.entityType === "profile") await pushProfile(item, api);
