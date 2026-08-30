@@ -3,6 +3,14 @@
   "name": "lifegrid",
   "main": "./worker/index.js",
   "compatibility_date": "2026-08-30",
+  "access": {
+    "dev": {
+      "aud": "lifegrid-local-development",
+      "identity": {
+        "email": "developer@lifegrid.local"
+      }
+    }
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",

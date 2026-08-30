@@ -9,6 +9,7 @@ An offline-first life calendar that visualizes 90 years day by day and lets you 
 - [Cloudflare configuration](#cloudflare-configuration)
 - [Data model](#data-model)
 - [Encryption](#encryption)
+- [Worker API](#worker-api)
 
 ## Current V1
 
@@ -19,7 +20,7 @@ An offline-first life calendar that visualizes 90 years day by day and lets you 
 - responsive 90-year canvas visualization
 - B0 landscape poster preview and print stylesheet
 
-Cloudflare sync and client-side encryption are the next implementation stage. Until then, journal data stays only in the current browser profile.
+Client-side encryption and the authenticated Worker API are implemented. Browser-to-D1 synchronization is the next implementation stage; until then, journal data stays only in the current browser profile.
 
 ## Run locally
 
@@ -55,3 +56,7 @@ See [D1 data model and migration log](docs/d1-data-model.md) for the encrypted s
 ## Encryption
 
 See [Client-side encryption and key management](docs/client-side-encryption.md) for the browser cryptography design, key lifecycle, local plaintext migration, limitations, and validation log.
+
+## Worker API
+
+See [Worker API implementation and local validation](docs/worker-api.md) for authenticated endpoints, request validation, optimistic conflicts, local Access simulation, and the complete command log.

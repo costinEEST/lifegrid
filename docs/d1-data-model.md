@@ -10,6 +10,7 @@ This document describes the LifeGrid D1 schema, its privacy and synchronization 
   - [encrypted_profile](#encrypted_profile)
   - [journal_entries](#journal_entries)
   - [sync_changes](#sync_changes)
+  - [key_config](#key_config)
 - [Revision and conflict rules](#revision-and-conflict-rules)
 - [Deletion model](#deletion-model)
 - [Migration workflow](#migration-workflow)
@@ -70,6 +71,10 @@ The database validates the ISO date shape and prevents the primary date of an ex
 Provides a monotonic cursor for incremental synchronization. SQLite assigns each change a new `change_id`. Database triggers append a change whenever the encrypted profile or an entry is inserted or updated.
 
 A client can request changes after its last cursor instead of downloading the entire journal. Change records contain metadata only; encrypted payloads are read from their source tables.
+
+### key_config
+
+Migration [`0002_key_config.sql`](../migrations/0002_key_config.sql) adds a singleton row containing the public PBKDF2 parameters, salt, and encrypted verifier. It allows another authenticated browser to derive and verify the same encryption key without sending the password or derived key to Cloudflare. The configuration is immutable until a complete password-rotation flow is implemented.
 
 ## Revision and conflict rules
 
