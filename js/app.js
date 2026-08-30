@@ -237,13 +237,15 @@ async function handleSecuritySetup(event) {
 
 async function handleSecurityUnlock(event) {
   event.preventDefault();
+  const form = event.currentTarget;
+  const password = new FormData(form).get("password");
   elements["unlock-error"].textContent = "";
-  const button = event.currentTarget.querySelector("button");
+  const button = form.querySelector("button");
   button.disabled = true;
   button.textContent = "Unlocking…";
   try {
     const config = await getCryptoConfig();
-    await finishUnlock(await unlockKey(new FormData(event.currentTarget).get("password"), config));
+    await finishUnlock(await unlockKey(password, config));
     clearPasswordFields();
   } catch (error) {
     console.warn("Unlock failed", error);

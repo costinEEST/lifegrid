@@ -13,6 +13,7 @@ This document describes LifeGrid's browser encryption design and records the com
 - [Implementation steps](#implementation-steps)
 - [Commands executed](#commands-executed)
 - [Validation boundary](#validation-boundary)
+- [Browser acceptance log](#browser-acceptance-log)
 - [Official references](#official-references)
 
 ## Security goals
@@ -187,6 +188,40 @@ Recorded result on 2026-08-30 with Wrangler `4.127.1`: passed. Wrangler read 13 
 The cryptographic primitives and failure cases are covered by automated Node.js tests using the same Web Crypto API surface. The production bundle and service-worker membership are also verified.
 
 This environment did not provide an automated browser with persistent IndexedDB, so the first-use setup form, reload/unlock flow, 15-minute inactivity lock, and migration of a real pre-existing browser database still require a manual browser acceptance test before deployment.
+
+## Browser acceptance log
+
+### 2026-08-30: first-use persistence and Firefox unlock regression
+
+Manual steps performed:
+
+1. start LifeGrid at `http://localhost:8787`;
+2. create the encryption password;
+3. save a date of birth;
+4. shut down and restart the laptop;
+5. restart the local application and attempt to unlock.
+
+The initial setup and IndexedDB persistence succeeded. Unlock failed in Firefox with:
+
+```text
+TypeError: FormData constructor: Argument 1 is not an object.
+```
+
+Cause: the handler read `event.currentTarget` after an asynchronous boundary. DOM `currentTarget` is only guaranteed while the event listener is being invoked and was `null` after `await getCryptoConfig()`.
+
+Fix: capture the form and password synchronously before the first `await`, then use those stable local values during key derivation. This does not reset or modify the existing key configuration or encrypted data.
+
+Firefox also requested an injected `installHook.js.map`. Wrangler returned the application HTML because SPA fallback was enabled, so Firefox reported a source-map JSON parsing warning. LifeGrid uses hash navigation and does not require a server-side SPA fallback. `not_found_handling` was changed to `none`, allowing missing source maps and other unknown paths to return a normal 404.
+
+Required retest:
+
+1. rebuild/restart `npm run dev`;
+2. reload `http://localhost:8787`;
+3. unlock with the original password;
+4. confirm that the previously saved date of birth is restored;
+5. confirm that the `FormData` exception no longer appears.
+
+Acceptance result on 2026-08-30: passed. The complete 12-step browser checklist was repeated successfully after restarting Wrangler and refreshing the application. Unlock with the original password restored the persisted data, and the previous `FormData` failure no longer occurred.
 
 ## Official references
 
