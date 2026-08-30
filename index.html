@@ -10,7 +10,34 @@
   <title>LifeGrid</title>
 </head>
 <body>
-  <div class="app-shell">
+  <div id="security-gate" class="security-gate" role="dialog" aria-modal="true" aria-labelledby="security-title">
+    <div class="security-card">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <p class="eyebrow">Private by design</p>
+      <section id="security-setup" hidden>
+        <h1 id="security-title">Protect your LifeGrid.</h1>
+        <p class="lede">Create a password used only on this device to encrypt your journal. It cannot be recovered by LifeGrid or Cloudflare.</p>
+        <form id="security-setup-form" class="security-form">
+          <label>Password<input id="setup-password" name="password" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
+          <label>Confirm password<input name="confirmation" type="password" minlength="12" maxlength="256" autocomplete="new-password" required></label>
+          <p class="security-hint">Use at least 12 characters. A long, unique passphrase is recommended.</p>
+          <p id="setup-error" class="security-error" role="alert"></p>
+          <button class="button primary" type="submit">Create encryption key</button>
+        </form>
+      </section>
+      <section id="security-unlock" hidden>
+        <h1 id="unlock-title">Welcome back.</h1>
+        <p class="lede">Enter your password to decrypt this LifeGrid on this device.</p>
+        <form id="security-unlock-form" class="security-form">
+          <label>Password<input id="unlock-password" name="password" type="password" maxlength="256" autocomplete="current-password" required></label>
+          <p id="unlock-error" class="security-error" role="alert"></p>
+          <button class="button primary" type="submit">Unlock</button>
+        </form>
+      </section>
+    </div>
+  </div>
+
+  <div id="app-shell" class="app-shell" inert>
     <aside class="sidebar">
       <a class="brand" href="#today" aria-label="LifeGrid home">
         <span class="brand-mark" aria-hidden="true"></span>
@@ -31,6 +58,7 @@
       <header class="topbar">
         <span id="location-label">Detecting timezone…</span>
         <span id="network-label" class="network-label"></span>
+        <button id="lock-app" class="text-button" type="button">Lock</button>
       </header>
 
       <section class="view" data-view="today" aria-labelledby="today-title">

@@ -1,5 +1,5 @@
 const DB_NAME = "lifegrid";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -8,6 +8,7 @@ function openDatabase() {
       const db = request.result;
       if (!db.objectStoreNames.contains("entries")) db.createObjectStore("entries", { keyPath: "entryDate" });
       if (!db.objectStoreNames.contains("settings")) db.createObjectStore("settings", { keyPath: "key" });
+      if (!db.objectStoreNames.contains("crypto")) db.createObjectStore("crypto", { keyPath: "key" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -26,19 +27,31 @@ function requestResult(request) {
   });
 }
 
-export async function getSettings() {
-  const value = await requestResult((await store("settings")).get("profile"));
-  return value?.value ?? {};
+export async function getCryptoConfig() {
+  const record = await requestResult((await store("crypto")).get("key-config"));
+  return record?.value ?? null;
 }
 
-export async function saveSettings(value) {
-  return requestResult((await store("settings", "readwrite")).put({ key: "profile", value }));
+export async function saveCryptoConfig(value) {
+  return requestResult((await store("crypto", "readwrite")).put({ key: "key-config", value }));
 }
 
-export async function getEntry(entryDate) {
+export async function getSettingsRecord() {
+  return requestResult((await store("settings")).get("profile"));
+}
+
+export async function saveSettingsRecord(record) {
+  return requestResult((await store("settings", "readwrite")).put(record));
+}
+
+export async function getEntryRecord(entryDate) {
   return requestResult((await store("entries")).get(entryDate));
 }
 
-export async function saveEntry(entry) {
+export async function saveEntryRecord(entry) {
   return requestResult((await store("entries", "readwrite")).put(entry));
+}
+
+export async function getAllEntryRecords() {
+  return requestResult((await store("entries")).getAll());
 }

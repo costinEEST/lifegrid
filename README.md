@@ -8,6 +8,7 @@ An offline-first life calendar that visualizes 90 years day by day and lets you 
 - [Run locally](#run-locally)
 - [Cloudflare configuration](#cloudflare-configuration)
 - [Data model](#data-model)
+- [Encryption](#encryption)
 
 ## Current V1
 
@@ -50,3 +51,7 @@ Applying remote migrations and deploying change Cloudflare production resources 
 ## Data model
 
 See [D1 data model and migration log](docs/d1-data-model.md) for the encrypted server-side schema, synchronization rules, migration workflow, and validation commands.
+
+## Encryption
+
+See [Client-side encryption and key management](docs/client-side-encryption.md) for the browser cryptography design, key lifecycle, local plaintext migration, limitations, and validation log.

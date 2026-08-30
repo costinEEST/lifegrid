@@ -9,6 +9,7 @@ This document records the Cloudflare configuration used by LifeGrid and the equi
 - [Equivalent CLI database creation](#equivalent-cli-database-creation)
 - [Repository configuration](#repository-configuration)
 - [D1 data model](#d1-data-model)
+- [Client-side encryption](#client-side-encryption)
 - [Wrangler commands](#wrangler-commands)
   - [Check the installed/resolved version](#check-the-installedresolved-version)
   - [Build static assets](#build-static-assets)
@@ -92,6 +93,10 @@ Static files are built into `dist/` and exposed through `env.ASSETS`. Requests m
 ## D1 data model
 
 The versioned schema, privacy boundary, synchronization design, and command-by-command migration log are documented in [D1 data model and migration log](d1-data-model.md).
+
+## Client-side encryption
+
+The password-derived key lifecycle, AES-GCM payload format, IndexedDB upgrade, plaintext migration, limitations, and validation commands are documented in [Client-side encryption and key management](client-side-encryption.md).
 
 ## Wrangler commands
 

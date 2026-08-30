@@ -17,6 +17,18 @@ body { margin: 0; color: var(--ink); background: var(--paper); }
 button, input, textarea, select { font: inherit; }
 button, a { -webkit-tap-highlight-color: transparent; }
 
+.security-gate { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; padding: 24px; background: var(--paper); }
+.security-gate[hidden] { display: none; }
+.security-card { width: min(540px, 100%); }
+.security-card > .brand-mark { display: block; margin-bottom: 46px; }
+.security-card h1 { font-size: clamp(42px, 8vw, 64px); }
+.security-form { display: grid; gap: 14px; }
+.security-form label { display: grid; grid-template-columns: 1fr; gap: 7px; color: var(--muted); font-size: 13px; }
+.security-form input { width: 100%; min-height: 48px; padding: 0 13px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); background: var(--panel); }
+.security-form .button { justify-self: start; margin-top: 6px; }
+.security-hint, .security-error { min-height: 18px; margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.security-error { color: var(--accent); }
+
 .app-shell { min-height: 100dvh; display: grid; grid-template-columns: var(--sidebar) 1fr; }
 .sidebar { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; padding: 28px 22px; border-right: 1px solid var(--line); }
 .brand { display: flex; align-items: center; gap: 11px; color: inherit; font-weight: 700; text-decoration: none; letter-spacing: -.02em; }
@@ -31,6 +43,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 main { min-width: 0; }
 .topbar { height: 64px; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 0 36px; color: var(--muted); font-size: 12px; }
 .network-label { padding-left: 12px; border-left: 1px solid var(--line); }
+.text-button { padding: 0; border: 0; color: var(--muted); background: transparent; cursor: pointer; font-size: 12px; }
+.text-button:hover { color: var(--ink); }
 .view { min-height: calc(100dvh - 64px); padding: clamp(32px, 6vw, 84px) clamp(24px, 7vw, 100px); }
 .view-narrow { width: min(720px, 100%); margin: 0 auto; }
 .view-wide { width: min(1120px, 100%); margin: 0 auto; }

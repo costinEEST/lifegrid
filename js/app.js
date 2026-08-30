@@ -1,13 +1,19 @@
 import { drawLifeGrid, isValidBirthDate } from "./calendar.js";
-import { getEntry, getSettings, saveEntry, saveSettings } from "./db.js";
+import { createKeyConfig, unlockKey } from "./crypto.js";
+import { getCryptoConfig, saveCryptoConfig } from "./db.js";
 import { displayDate, isoDateInTimeZone, millisecondsUntilDateChanges } from "./dates.js";
+import { loadEntry, loadSettings, migrateLegacyPlaintext, storeEntry, storeSettings } from "./secure-store.js";
 import { cityTimeZones, deviceTimeZone } from "./timezones.js";
 
 const elements = Object.fromEntries([...document.querySelectorAll("[id]")].map(element => [element.id, element]));
+const AUTO_LOCK_MS = 15 * 60 * 1000;
 let settings = { birthDate: "", lifespan: 90, timezoneMode: "automatic", timezone: "Europe/Bucharest" };
 let activeTimeZone = deviceTimeZone();
+let encryptionKey = null;
 let today = "";
 let midnightTimer;
+let autoLockTimer;
+let lastActivityAt = 0;
 
 function route() {
   const name = location.hash.slice(1) || "today";
@@ -34,7 +40,8 @@ async function refreshDay() {
   elements["today-weekday"].textContent = `${shown.weekday},`;
   elements["today-date"].textContent = shown.date;
   elements["lock-label"].textContent = `The day follows ${activeTimeZone} and cannot be edited afterwards.`;
-  const entry = await getEntry(today);
+  if (!encryptionKey) return;
+  const entry = await loadEntry(encryptionKey, today);
   elements.journal.value = entry?.text ?? "";
   updateCharacterCount();
   renderLifeGrid();
@@ -55,7 +62,8 @@ async function handleJournalSave(event) {
     return;
   }
   elements["save-state"].textContent = "Saving…";
-  await saveEntry({
+  if (!encryptionKey) return lockApplication();
+  await storeEntry(encryptionKey, {
     entryDate: today,
     timezone: activeTimeZone,
     text: elements.journal.value.trim(),
@@ -110,7 +118,8 @@ async function handleSettingsSave(event) {
     timezoneMode: data.get("timezoneMode"),
     timezone: data.get("timezone") || deviceTimeZone()
   };
-  await saveSettings(settings);
+  if (!encryptionKey) return lockApplication();
+  await storeSettings(encryptionKey, settings);
   elements["settings-state"].textContent = "Settings saved";
   await refreshDay();
   setTimeout(() => { elements["settings-state"].textContent = ""; }, 2500);
@@ -121,8 +130,8 @@ function updateNetworkState() {
   if (!navigator.onLine) elements["sync-label"].textContent = "Saved offline";
 }
 
-async function init() {
-  settings = { ...settings, ...(await getSettings()) };
+async function startApplication() {
+  settings = { ...settings, ...(await loadSettings(encryptionKey)) };
   populateSettings();
   await refreshDay();
   route();
@@ -130,14 +139,142 @@ async function init() {
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(console.error);
 }
 
+function showSecurityPanel(name) {
+  elements["security-setup"].hidden = name !== "setup";
+  elements["security-unlock"].hidden = name !== "unlock";
+  elements["security-gate"].hidden = false;
+  elements["security-gate"].setAttribute("aria-labelledby", name === "setup" ? "security-title" : "unlock-title");
+  elements["app-shell"].inert = true;
+  requestAnimationFrame(() => elements[name === "setup" ? "setup-password" : "unlock-password"].focus());
+}
+
+function revealApplication() {
+  elements["security-gate"].hidden = true;
+  elements["app-shell"].inert = false;
+  scheduleAutoLock();
+}
+
+function clearPasswordFields() {
+  elements["setup-password"].value = "";
+  elements["unlock-password"].value = "";
+  document.querySelector('[name="confirmation"]').value = "";
+}
+
+function lockApplication() {
+  encryptionKey = null;
+  settings = { birthDate: "", lifespan: 90, timezoneMode: "automatic", timezone: "Europe/Bucharest" };
+  clearTimeout(autoLockTimer);
+  clearTimeout(midnightTimer);
+  elements.journal.value = "";
+  elements["birth-date"].value = "";
+  const context = elements["life-canvas"].getContext("2d");
+  context.clearRect(0, 0, elements["life-canvas"].width, elements["life-canvas"].height);
+  clearPasswordFields();
+  showSecurityPanel("unlock");
+}
+
+function scheduleAutoLock() {
+  if (!encryptionKey) return;
+  lastActivityAt = Date.now();
+  clearTimeout(autoLockTimer);
+  autoLockTimer = setTimeout(lockApplication, AUTO_LOCK_MS);
+}
+
+function handleVisibilityChange() {
+  if (document.hidden || !encryptionKey) return;
+  if (Date.now() - lastActivityAt >= AUTO_LOCK_MS) lockApplication();
+  else {
+    refreshDay();
+    clearTimeout(autoLockTimer);
+    autoLockTimer = setTimeout(lockApplication, AUTO_LOCK_MS - (Date.now() - lastActivityAt));
+  }
+}
+
+async function finishUnlock(key) {
+  encryptionKey = key;
+  await migrateLegacyPlaintext(encryptionKey);
+  await startApplication();
+  revealApplication();
+}
+
+async function handleSecuritySetup(event) {
+  event.preventDefault();
+  const data = new FormData(event.currentTarget);
+  const password = data.get("password");
+  elements["setup-error"].textContent = "";
+  if (password.length < 12) {
+    elements["setup-error"].textContent = "Use at least 12 characters.";
+    return;
+  }
+  if (password !== data.get("confirmation")) {
+    elements["setup-error"].textContent = "The passwords do not match.";
+    return;
+  }
+  const button = event.currentTarget.querySelector("button");
+  button.disabled = true;
+  button.textContent = "Creating key…";
+  let configSaved = false;
+  try {
+    const { key, config } = await createKeyConfig(password);
+    await saveCryptoConfig(config);
+    configSaved = true;
+    await finishUnlock(key);
+    clearPasswordFields();
+  } catch (error) {
+    console.error(error);
+    encryptionKey = null;
+    if (configSaved) {
+      showSecurityPanel("unlock");
+      elements["unlock-error"].textContent = "The key was created, but local data migration was interrupted. Unlock to continue.";
+    } else {
+      elements["setup-error"].textContent = "The encryption key could not be created.";
+    }
+  } finally {
+    button.disabled = false;
+    button.textContent = "Create encryption key";
+  }
+}
+
+async function handleSecurityUnlock(event) {
+  event.preventDefault();
+  elements["unlock-error"].textContent = "";
+  const button = event.currentTarget.querySelector("button");
+  button.disabled = true;
+  button.textContent = "Unlocking…";
+  try {
+    const config = await getCryptoConfig();
+    await finishUnlock(await unlockKey(new FormData(event.currentTarget).get("password"), config));
+    clearPasswordFields();
+  } catch (error) {
+    console.warn("Unlock failed", error);
+    encryptionKey = null;
+    elements["unlock-error"].textContent = "Incorrect password or damaged encryption data.";
+    elements["unlock-password"].select();
+  } finally {
+    button.disabled = false;
+    button.textContent = "Unlock";
+  }
+}
+
+async function init() {
+  if (!globalThis.crypto?.subtle || !globalThis.indexedDB) throw new Error("Required secure storage APIs are unavailable");
+  showSecurityPanel((await getCryptoConfig()) ? "unlock" : "setup");
+}
+
 window.addEventListener("hashchange", route);
 window.addEventListener("resize", () => requestAnimationFrame(renderLifeGrid));
 window.addEventListener("online", updateNetworkState);
 window.addEventListener("offline", updateNetworkState);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshDay(); });
+document.addEventListener("visibilitychange", handleVisibilityChange);
+for (const eventName of ["pointerdown", "keydown"]) {
+  document.addEventListener(eventName, scheduleAutoLock, { passive: true });
+}
 elements.journal.addEventListener("input", updateCharacterCount);
 elements["journal-form"].addEventListener("submit", handleJournalSave);
 elements["settings-form"].addEventListener("submit", handleSettingsSave);
+elements["security-setup-form"].addEventListener("submit", handleSecuritySetup);
+elements["security-unlock-form"].addEventListener("submit", handleSecurityUnlock);
+elements["lock-app"].addEventListener("click", lockApplication);
 document.querySelectorAll('[name="timezoneMode"]').forEach(radio => radio.addEventListener("change", toggleTimezoneField));
 elements["print-poster"].addEventListener("click", () => window.print());
 

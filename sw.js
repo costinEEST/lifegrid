@@ -1,12 +1,14 @@
-const CACHE_NAME = "lifegrid-v1";
+const CACHE_NAME = "lifegrid-v2";
 const APP_SHELL = [
   "/",
   "/index.html",
   "/css/app.css",
   "/js/app.js",
   "/js/calendar.js",
+  "/js/crypto.js",
   "/js/dates.js",
   "/js/db.js",
+  "/js/secure-store.js",
   "/js/timezones.js",
   "/manifest.json"
 ];

@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "test": "node --test",
     "dev": "npm run build && npx wrangler@latest dev",
     "deploy": "npm run build && npx wrangler@latest deploy",
     "cf:typegen": "npx wrangler@latest types",
