@@ -1,0 +1,16 @@
+{
+  "name": "lifegrid",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "npm run build && npx wrangler@latest dev",
+    "deploy": "npm run build && npx wrangler@latest deploy",
+    "cf:typegen": "npx wrangler@latest types",
+    "db:migrations:list:local": "npx wrangler@latest d1 migrations list DB --local",
+    "db:migrations:list:remote": "npx wrangler@latest d1 migrations list DB --remote",
+    "db:migrate:local": "npx wrangler@latest d1 migrations apply DB --local",
+    "db:migrate:remote": "npx wrangler@latest d1 migrations apply DB --remote"
+  }
+}

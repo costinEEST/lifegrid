@@ -2,6 +2,12 @@
 
 An offline-first life calendar that visualizes 90 years day by day and lets you journal only today.
 
+## Table of contents
+
+- [Current V1](#current-v1)
+- [Run locally](#run-locally)
+- [Cloudflare configuration](#cloudflare-configuration)
+
 ## Current V1
 
 - Vanilla HTML, CSS, and JavaScript with no runtime dependencies
@@ -15,10 +21,27 @@ Cloudflare sync and client-side encryption are the next implementation stage. Un
 
 ## Run locally
 
-Service workers require an HTTP origin, so serve the repository instead of opening `index.html` directly:
+Install Node.js, then start the Cloudflare Worker development server:
 
 ```sh
-python3 -m http.server 8080
+npm run dev
 ```
 
-Then open `http://localhost:8080`.
+Wrangler serves the static PWA, Worker API, and a local D1 database on the URL shown in the terminal.
+
+## Cloudflare configuration
+
+The project deploys as a Cloudflare Worker named `lifegrid`. Static assets are built into `dist/`, API requests under `/api/*` run through `worker/index.js`, and the production D1 database is exposed to the Worker as `env.DB`.
+
+See [Cloudflare setup](docs/cloudflare-setup.md) for the complete dashboard procedure, Wrangler commands, production warnings, and deployment checklist.
+
+Useful commands:
+
+```sh
+npm run build
+npm run db:migrate:local
+npm run db:migrations:list:remote
+npm run deploy
+```
+
+Applying remote migrations and deploying change Cloudflare production resources and should be done deliberately.
