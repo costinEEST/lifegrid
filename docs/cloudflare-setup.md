@@ -39,7 +39,7 @@ This document records the Cloudflare configuration used by LifeGrid and the equi
 | Zero Trust plan | Free |
 | Access team name | `lifegrid-costi` |
 | Access team domain | `lifegrid-costi.cloudflareaccess.com` |
-| Worker Access policy | Not enabled yet |
+| Worker Access policy | Created; final AUD deployment pending |
 
 The D1 database ID is a resource identifier, not an authentication secret. API tokens, `.dev.vars`, and `.env` files must never be committed.
 

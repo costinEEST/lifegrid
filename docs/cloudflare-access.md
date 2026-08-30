@@ -31,7 +31,8 @@ This authentication layer is separate from LifeGrid's encryption password. Cloud
 | Team domain | `lifegrid-costi.cloudflareaccess.com` |
 | JWT issuer | `https://lifegrid-costi.cloudflareaccess.com` |
 | Default identity provider | Cloudflare |
-| Worker Access status | Not protected yet |
+| Worker Access status | Policy created; final AUD deployment pending |
+| Application AUD | `c1b646bb3621f45fc2fa108ba7f51d968b07043787b3e41c2f143e85291ba1e9` |
 
 Device enrollment, WARP, tunnels, DNS filtering, Browser Isolation, and paid add-ons are not required for LifeGrid.
 
@@ -81,14 +82,25 @@ The JWT is never trusted merely because the header exists. An attacker-supplied 
 }
 ```
 
-`POLICY_AUD` is not available until the Access application is created. The Worker intentionally has no placeholder audience. After creating the policy, copy the value from:
+`POLICY_AUD` became available after the Access application was created. It was copied from:
 
 ```text
 Zero Trust → Access controls → Applications → lifegrid → Configure
 → Additional settings → Application Audience (AUD) Tag
 ```
 
-The AUD is an identifier, not a secret. Add the exact value to `wrangler.jsonc` only after it is generated and reviewed. Do not invent an AUD and do not use the local value `lifegrid-local-development` in production.
+The AUD is an identifier, not a secret. The reviewed production configuration is:
+
+```jsonc
+{
+  "vars": {
+    "TEAM_DOMAIN": "https://lifegrid-costi.cloudflareaccess.com",
+    "POLICY_AUD": "c1b646bb3621f45fc2fa108ba7f51d968b07043787b3e41c2f143e85291ba1e9"
+  }
+}
+```
+
+Do not use the local value `lifegrid-local-development` in production.
 
 ## Failure behavior
 
@@ -211,11 +223,25 @@ curl -sS -o /dev/null -w 'profile=%{http_code}\n' http://localhost:8787/api/prof
 
 Recorded result on 2026-08-31: Wrangler explicitly used local D1 and loaded `TEAM_DOMAIN`; the public health route, authenticated key-configuration route, and authenticated profile route each returned `200`. The server was then stopped normally. These were read-only requests.
 
+### 6. Add and validate the production application audience
+
+The operator created the Worker Access application and supplied its generated AUD. It was added to `wrangler.jsonc`, then validated with:
+
+```sh
+npm test
+npm run build
+npx --yes wrangler@latest deploy --dry-run
+git diff --check
+git status --short
+```
+
+Recorded result on 2026-08-31: all 22 tests passed, the static build completed, and Wrangler `4.127.1` reported `DB`, `ASSETS`, `TEAM_DOMAIN`, and `POLICY_AUD`. Dry-run exited without uploading, the whitespace check passed, and Git listed only the AUD configuration and documentation updates.
+
 ## Production boundary
 
-No Access policy was activated, no Worker was deployed, and no production D1 data was changed during this implementation. `POLICY_AUD` remains intentionally unset until Cloudflare creates the Access application.
+The initial JWT implementation did not activate Access, deploy the Worker, or change production D1 data. The operator subsequently created the Worker Access application and supplied its public AUD for the final configuration. Production D1 data was not changed while adding the AUD.
 
-The current code is safe to deploy before the policy exists: local development continues through `ctx.access`, while production data routes fail closed without a valid Access identity and complete JWT configuration.
+Local development continues through `ctx.access`. After the final deployment, production data routes accept only a trusted platform identity or an application JWT matching both the configured issuer and AUD.
 
 ## Official references
 
