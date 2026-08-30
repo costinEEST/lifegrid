@@ -13,5 +13,8 @@
     "db:migrations:list:remote": "npx wrangler@latest d1 migrations list DB --remote",
     "db:migrate:local": "npx wrangler@latest d1 migrations apply DB --local",
     "db:migrate:remote": "npx wrangler@latest d1 migrations apply DB --remote"
+  },
+  "dependencies": {
+    "jose": "^6.2.10"
   }
 }

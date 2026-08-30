@@ -10,6 +10,7 @@ This document records the Cloudflare configuration used by LifeGrid and the equi
 - [Repository configuration](#repository-configuration)
 - [D1 data model](#d1-data-model)
 - [Client-side encryption](#client-side-encryption)
+- [Cloudflare Access](#cloudflare-access)
 - [Wrangler commands](#wrangler-commands)
   - [Check the installed/resolved version](#check-the-installedresolved-version)
   - [Build static assets](#build-static-assets)
@@ -35,6 +36,10 @@ This document records the Cloudflare configuration used by LifeGrid and the equi
 | Static assets binding | `ASSETS` |
 | D1 jurisdiction | European Union (`eu`) |
 | Read replication | Disabled |
+| Zero Trust plan | Free |
+| Access team name | `lifegrid-costi` |
+| Access team domain | `lifegrid-costi.cloudflareaccess.com` |
+| Worker Access policy | Not enabled yet |
 
 The D1 database ID is a resource identifier, not an authentication secret. API tokens, `.dev.vars`, and `.env` files must never be committed.
 
@@ -88,7 +93,7 @@ Running it now would create another database rather than connect to the existing
 
 At runtime, the Worker accesses the database through `env.DB`.
 
-Static files are built into `dist/` and exposed through `env.ASSETS`. Requests matching `/api/*` run through [`worker/index.js`](../worker/index.js) before static asset handling. All other requests are served from the PWA assets, with SPA fallback enabled.
+Static files are built into `dist/` and exposed through `env.ASSETS`. Requests matching `/api/*` run through [`worker/index.js`](../worker/index.js) before static asset handling. All other known files are served from the PWA assets; unknown paths return `404` because the hash-based frontend router does not need an SPA fallback.
 
 ## D1 data model
 
@@ -97,6 +102,10 @@ The versioned schema, privacy boundary, synchronization design, and command-by-c
 ## Client-side encryption
 
 The password-derived key lifecycle, AES-GCM payload format, IndexedDB upgrade, plaintext migration, limitations, and validation commands are documented in [Client-side encryption and key management](client-side-encryption.md).
+
+## Cloudflare Access
+
+The Zero Trust Free organization uses team name `lifegrid-costi` and team domain `lifegrid-costi.cloudflareaccess.com`. The Worker validates signed Access application JWTs in addition to the local `ctx.access` simulation. See [Cloudflare Access authentication](cloudflare-access.md) for the security model, variables, dashboard procedure, and implementation log.
 
 ## Wrangler commands
 
@@ -186,20 +195,18 @@ The first deployment may open a browser and ask you to authenticate with Cloudfl
 
 ## API checks
 
-The initial Worker exposes two diagnostic endpoints:
+The Worker exposes one public diagnostic endpoint:
 
 ```text
 GET /api/health
-GET /api/location
 ```
 
-`/api/health` checks that the `DB` binding can execute `SELECT 1`. `/api/location` returns the city, country, and timezone metadata Cloudflare inferred for the request. Neither endpoint writes data.
+`/api/health` checks that the `DB` binding can execute `SELECT 1` and does not write data. Every other API route requires a verified Cloudflare Access identity.
 
 After local startup, test them using the URL printed by Wrangler, typically:
 
 ```sh
 curl http://localhost:8787/api/health
-curl http://localhost:8787/api/location
 ```
 
 ## Optional Git-triggered Cloudflare deployment

@@ -20,7 +20,11 @@ test("allows the unauthenticated health check", async () => {
 test("rejects data API requests without a Cloudflare Access identity", async () => {
   const response = await handleRequest(
     new Request("https://example.test/api/profile"),
-    { DB: {} }
+    {
+      DB: {},
+      TEAM_DOMAIN: "https://lifegrid-costi.cloudflareaccess.com",
+      POLICY_AUD: "test-audience"
+    }
   );
   assert.equal(response.status, 401);
   assert.equal((await response.json()).error.code, "unauthorized");

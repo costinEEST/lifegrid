@@ -1,3 +1,5 @@
+import { requireAccessIdentity } from "./access.js";
+
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
   "cache-control": "no-store"
@@ -77,16 +79,6 @@ async function readJson(request) {
   } catch (parseError) {
     if (parseError instanceof SyntaxError) throw new TypeError("Request body is not valid JSON");
     throw parseError;
-  }
-}
-
-async function requireIdentity(context) {
-  if (!context?.access || typeof context.access.getIdentity !== "function") {
-    throw Object.assign(new Error("Cloudflare Access identity is required"), { status: 401 });
-  }
-  const identity = await context.access.getIdentity();
-  if (!identity?.email) {
-    throw Object.assign(new Error("Cloudflare Access identity is required"), { status: 401 });
   }
 }
 
@@ -314,7 +306,7 @@ async function apiRequest(request, env, context, url) {
       return json({ ok: false, database: "unavailable" }, { status: 503 });
     }
   }
-  await requireIdentity(context);
+  await requireAccessIdentity(request, env, context);
   if (url.pathname === "/api/key-config") return keyConfigRoute(request, env);
   if (url.pathname === "/api/profile") return profileRoute(request, env);
   if (url.pathname === "/api/changes") return changesRoute(request, env, url);
@@ -339,10 +331,10 @@ export async function handleRequest(request, env, context = {}) {
   } catch (requestError) {
     const status = requestError.status ?? (requestError instanceof TypeError ? 400 : 500);
     if (status >= 500) console.error("Worker request failed", requestError);
-    const code = status === 401 ? "unauthorized"
+    const code = requestError.code ?? (status === 401 ? "unauthorized"
       : status === 413 ? "payload_too_large"
         : status === 415 ? "unsupported_media_type"
-          : status === 400 ? "invalid_request" : "internal_error";
+          : status === 400 ? "invalid_request" : "internal_error");
     return error(status, code, status >= 500 ? "Internal server error" : requestError.message);
   }
 }

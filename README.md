@@ -11,6 +11,7 @@ An offline-first life calendar that visualizes 90 years day by day and lets you 
 - [Encryption](#encryption)
 - [Worker API](#worker-api)
 - [Browser synchronization](#browser-synchronization)
+- [Authentication](#authentication)
 
 ## Current V1
 
@@ -65,3 +66,7 @@ See [Worker API implementation and local validation](docs/worker-api.md) for aut
 ## Browser synchronization
 
 See [Browser synchronization](docs/browser-sync.md) for the persistent IndexedDB queue, key bootstrap, conditional uploads, incremental downloads, conflict behavior, connectivity states, and browser acceptance checklist.
+
+## Authentication
+
+See [Cloudflare Access authentication](docs/cloudflare-access.md) for the Zero Trust organization, signed JWT validation, configuration variables, fail-closed behavior, dashboard procedure, and command log.

@@ -11,6 +11,9 @@
       }
     }
   },
+  "vars": {
+    "TEAM_DOMAIN": "https://lifegrid-costi.cloudflareaccess.com"
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
