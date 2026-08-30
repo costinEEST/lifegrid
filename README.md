@@ -7,6 +7,7 @@ An offline-first life calendar that visualizes 90 years day by day and lets you 
 - [Current V1](#current-v1)
 - [Run locally](#run-locally)
 - [Cloudflare configuration](#cloudflare-configuration)
+- [Data model](#data-model)
 
 ## Current V1
 
@@ -45,3 +46,7 @@ npm run deploy
 ```
 
 Applying remote migrations and deploying change Cloudflare production resources and should be done deliberately.
+
+## Data model
+
+See [D1 data model and migration log](docs/d1-data-model.md) for the encrypted server-side schema, synchronization rules, migration workflow, and validation commands.

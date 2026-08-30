@@ -8,6 +8,7 @@ This document records the Cloudflare configuration used by LifeGrid and the equi
 - [Dashboard setup completed](#dashboard-setup-completed)
 - [Equivalent CLI database creation](#equivalent-cli-database-creation)
 - [Repository configuration](#repository-configuration)
+- [D1 data model](#d1-data-model)
 - [Wrangler commands](#wrangler-commands)
   - [Check the installed/resolved version](#check-the-installedresolved-version)
   - [Build static assets](#build-static-assets)
@@ -87,6 +88,10 @@ Running it now would create another database rather than connect to the existing
 At runtime, the Worker accesses the database through `env.DB`.
 
 Static files are built into `dist/` and exposed through `env.ASSETS`. Requests matching `/api/*` run through [`worker/index.js`](../worker/index.js) before static asset handling. All other requests are served from the PWA assets, with SPA fallback enabled.
+
+## D1 data model
+
+The versioned schema, privacy boundary, synchronization design, and command-by-command migration log are documented in [D1 data model and migration log](d1-data-model.md).
 
 ## Wrangler commands
 
