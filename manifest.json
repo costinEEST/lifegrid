@@ -1,0 +1,10 @@
+{
+  "name": "LifeGrid",
+  "short_name": "LifeGrid",
+  "description": "An offline-first life calendar and private daily journal.",
+  "start_url": "/#today",
+  "display": "standalone",
+  "background_color": "#f4f1ea",
+  "theme_color": "#f4f1ea",
+  "icons": []
+}

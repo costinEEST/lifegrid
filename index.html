@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f4f1ea">
+  <meta name="description" content="An offline-first life calendar and private daily journal.">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/css/app.css">
+  <title>LifeGrid</title>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#today" aria-label="LifeGrid home">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span>LifeGrid</span>
+      </a>
+
+      <nav class="nav" aria-label="Main navigation">
+        <a href="#today" data-route="today"><span aria-hidden="true">●</span>Today</a>
+        <a href="#life" data-route="life"><span aria-hidden="true">▦</span>Life</a>
+        <a href="#poster" data-route="poster"><span aria-hidden="true">□</span>Poster</a>
+        <a href="#settings" data-route="settings"><span aria-hidden="true">⚙</span>Settings</a>
+      </nav>
+
+      <p class="sync-state"><span class="sync-dot"></span><span id="sync-label">Saved locally</span></p>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <span id="location-label">Detecting timezone…</span>
+        <span id="network-label" class="network-label"></span>
+      </header>
+
+      <section class="view" data-view="today" aria-labelledby="today-title">
+        <div class="view-narrow">
+          <p class="eyebrow">Today</p>
+          <h1 id="today-title"><span id="today-weekday"></span><br><span id="today-date"></span></h1>
+          <p class="lede">One day, one entry. Write what is worth remembering.</p>
+
+          <form id="journal-form" class="editor">
+            <div class="editor-head">
+              <label for="journal">Daily note</label>
+              <span id="save-state">Saved locally</span>
+            </div>
+            <textarea id="journal" maxlength="4000" placeholder="What did you do today?"></textarea>
+            <div class="editor-foot">
+              <span><span id="character-count">0</span> / 4,000</span>
+              <button class="button primary" type="submit">Save today</button>
+            </div>
+          </form>
+
+          <div class="day-rule">
+            <span class="day-rule-mark">×</span>
+            <p><strong>This entry locks at midnight.</strong><br><span id="lock-label"></span></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="view" data-view="life" aria-labelledby="life-title" hidden>
+        <div class="view-wide">
+          <p class="eyebrow">Life</p>
+          <div class="section-heading">
+            <div>
+              <h1 id="life-title">Your days, at a glance.</h1>
+              <p class="lede">Every mark is one calendar day.</p>
+            </div>
+            <div class="life-stat"><strong id="days-lived">—</strong><span>days lived</span></div>
+          </div>
+          <div class="canvas-card">
+            <canvas id="life-canvas" aria-label="A grid showing every day in a 90-year life"></canvas>
+            <div class="legend"><span><i class="past"></i>Past</span><span><i class="current"></i>Today</span><span><i class="future"></i>Future</span></div>
+          </div>
+          <p id="life-empty" class="empty-note" hidden>Add your date of birth in Settings to generate your LifeGrid.</p>
+        </div>
+      </section>
+
+      <section class="view" data-view="poster" aria-labelledby="poster-title" hidden>
+        <div class="view-narrow">
+          <p class="eyebrow">Poster</p>
+          <h1 id="poster-title">Put your days on the wall.</h1>
+          <p class="lede">A print-ready 90 × 366 grid, designed for B0 landscape paper.</p>
+          <div class="poster-preview" aria-hidden="true"><div id="poster-mini-grid"></div></div>
+          <div class="poster-actions">
+            <div><strong>B0 landscape</strong><span>1414 × 1000 mm · one square per day</span></div>
+            <button id="print-poster" class="button primary" type="button">Print poster</button>
+          </div>
+          <p id="poster-warning" class="empty-note" hidden>Add your date of birth before printing.</p>
+        </div>
+      </section>
+
+      <section class="view" data-view="settings" aria-labelledby="settings-title" hidden>
+        <div class="view-narrow">
+          <p class="eyebrow">Settings</p>
+          <h1 id="settings-title">Make it yours.</h1>
+
+          <form id="settings-form" class="settings-form">
+            <fieldset>
+              <legend>Profile</legend>
+              <label>Date of birth<input id="birth-date" name="birthDate" type="date" required></label>
+              <label>Life expectancy<input id="lifespan" name="lifespan" type="number" min="1" max="120" value="90" required><span class="input-suffix">years</span></label>
+            </fieldset>
+            <fieldset>
+              <legend>Timezone</legend>
+              <label class="choice"><input type="radio" name="timezoneMode" value="automatic" checked><span><strong>Automatic</strong><small id="device-timezone"></small></span></label>
+              <label class="choice"><input type="radio" name="timezoneMode" value="manual"><span><strong>Manual</strong><small>Use a timezone stored on this device</small></span></label>
+              <label id="timezone-field" hidden>City / timezone<select id="timezone-select" name="timezone"></select></label>
+            </fieldset>
+            <div class="form-actions"><button class="button primary" type="submit">Save settings</button><span id="settings-state" role="status"></span></div>
+          </form>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
