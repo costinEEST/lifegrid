@@ -17,14 +17,22 @@ export async function loadSettings(key) {
   return record.value ?? {};
 }
 
-export async function storeSettings(key, settings) {
+export async function storeSettings(key, settings, metadata = {}) {
+  const existing = await getSettingsRecord();
   const encrypted = await encryptJson(key, settings, PROFILE_CONTEXT);
-  await saveSettingsRecord({ key: "profile", encrypted, updatedAt: new Date().toISOString() });
+  await saveSettingsRecord({
+    key: "profile",
+    encrypted,
+    revision: metadata.revision ?? existing?.revision ?? 0,
+    updatedAt: metadata.updatedAt ?? new Date().toISOString(),
+    syncStatus: metadata.syncStatus ?? "pending",
+    serverUpdatedAt: metadata.serverUpdatedAt ?? existing?.serverUpdatedAt ?? null
+  });
 }
 
 export async function loadEntry(key, entryDate) {
   const record = await getEntryRecord(entryDate);
-  if (!record) return null;
+  if (!record || record.deletedAt) return null;
   if (record.encrypted) {
     const value = await decryptJson(key, record.encrypted, entryContext(entryDate));
     return { ...record, ...value };
@@ -33,14 +41,17 @@ export async function loadEntry(key, entryDate) {
 }
 
 export async function storeEntry(key, entry) {
+  const existing = await getEntryRecord(entry.entryDate);
   const encrypted = await encryptJson(key, { text: entry.text }, entryContext(entry.entryDate));
   await saveEntryRecord({
     entryDate: entry.entryDate,
     timezone: entry.timezone,
     encrypted,
-    revision: entry.revision ?? 1,
+    revision: entry.revision ?? existing?.revision ?? 0,
     updatedAt: entry.updatedAt,
-    syncStatus: entry.syncStatus
+    syncStatus: entry.syncStatus ?? "pending",
+    serverUpdatedAt: entry.serverUpdatedAt ?? existing?.serverUpdatedAt ?? null,
+    deletedAt: null
   });
 }
 

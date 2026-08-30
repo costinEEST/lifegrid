@@ -1,14 +1,16 @@
-const CACHE_NAME = "lifegrid-v2";
+const CACHE_NAME = "lifegrid-v3";
 const APP_SHELL = [
   "/",
   "/index.html",
   "/css/app.css",
   "/js/app.js",
+  "/js/api.js",
   "/js/calendar.js",
   "/js/crypto.js",
   "/js/dates.js",
   "/js/db.js",
   "/js/secure-store.js",
+  "/js/sync.js",
   "/js/timezones.js",
   "/manifest.json"
 ];
@@ -25,6 +27,7 @@ self.addEventListener("activate", event => {
 
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
+  if (new URL(event.request.url).pathname.startsWith("/api/")) return;
   event.respondWith(fetch(event.request).then(response => {
     const copy = response.clone();
     caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));

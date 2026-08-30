@@ -3,6 +3,7 @@ import { createKeyConfig, unlockKey } from "./crypto.js";
 import { getCryptoConfig, saveCryptoConfig } from "./db.js";
 import { displayDate, isoDateInTimeZone, millisecondsUntilDateChanges } from "./dates.js";
 import { loadEntry, loadSettings, migrateLegacyPlaintext, storeEntry, storeSettings } from "./secure-store.js";
+import { downloadKeyConfig, enqueueEntry, enqueueProfile, synchronize } from "./sync.js";
 import { cityTimeZones, deviceTimeZone } from "./timezones.js";
 
 const elements = Object.fromEntries([...document.querySelectorAll("[id]")].map(element => [element.id, element]));
@@ -14,6 +15,33 @@ let today = "";
 let midnightTimer;
 let autoLockTimer;
 let lastActivityAt = 0;
+
+function showSyncState({ status, conflicts = 0 }) {
+  const labels = {
+    offline: "Saved offline",
+    syncing: "Syncing…",
+    synced: "Synced",
+    conflict: conflicts === 1 ? "1 sync conflict" : `${conflicts || "Sync"} conflicts`,
+    error: "Sync unavailable"
+  };
+  elements["sync-label"].textContent = labels[status] ?? "Saved locally";
+  elements["sync-state"].dataset.status = status;
+}
+
+async function refreshFromLocal() {
+  if (!encryptionKey) return;
+  settings = { ...settings, ...(await loadSettings(encryptionKey)) };
+  populateSettings();
+  await refreshDay();
+}
+
+function syncNow() {
+  if (!encryptionKey) return Promise.resolve({ status: "locked" });
+  return synchronize({
+    onState: showSyncState,
+    onRemoteChange: refreshFromLocal
+  });
+}
 
 function route() {
   const name = location.hash.slice(1) || "today";
@@ -70,8 +98,10 @@ async function handleJournalSave(event) {
     updatedAt: new Date().toISOString(),
     syncStatus: "pending"
   });
+  await enqueueEntry(today);
   elements["save-state"].textContent = "Saved locally";
-  elements["sync-label"].textContent = navigator.onLine ? "Ready to sync" : "Saved offline";
+  showSyncState({ status: navigator.onLine ? "syncing" : "offline" });
+  void syncNow();
 }
 
 function renderLifeGrid() {
@@ -120,14 +150,17 @@ async function handleSettingsSave(event) {
   };
   if (!encryptionKey) return lockApplication();
   await storeSettings(encryptionKey, settings);
+  await enqueueProfile();
   elements["settings-state"].textContent = "Settings saved";
   await refreshDay();
+  void syncNow();
   setTimeout(() => { elements["settings-state"].textContent = ""; }, 2500);
 }
 
 function updateNetworkState() {
   elements["network-label"].textContent = navigator.onLine ? "Online" : "Offline";
-  if (!navigator.onLine) elements["sync-label"].textContent = "Saved offline";
+  if (!navigator.onLine) showSyncState({ status: "offline" });
+  else if (encryptionKey) void syncNow();
 }
 
 async function startApplication() {
@@ -137,6 +170,7 @@ async function startApplication() {
   route();
   updateNetworkState();
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(console.error);
+  void syncNow();
 }
 
 function showSecurityPanel(name) {
@@ -260,7 +294,16 @@ async function handleSecurityUnlock(event) {
 
 async function init() {
   if (!globalThis.crypto?.subtle || !globalThis.indexedDB) throw new Error("Required secure storage APIs are unavailable");
-  showSecurityPanel((await getCryptoConfig()) ? "unlock" : "setup");
+  let config = await getCryptoConfig();
+  if (!config) {
+    try {
+      config = await downloadKeyConfig();
+    } catch (error) {
+      console.warn("Remote key configuration is unavailable", error);
+      showSyncState({ status: navigator.onLine ? "error" : "offline" });
+    }
+  }
+  showSecurityPanel(config ? "unlock" : "setup");
 }
 
 window.addEventListener("hashchange", route);

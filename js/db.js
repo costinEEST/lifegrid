@@ -1,5 +1,5 @@
 const DB_NAME = "lifegrid";
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -9,6 +9,7 @@ function openDatabase() {
       if (!db.objectStoreNames.contains("entries")) db.createObjectStore("entries", { keyPath: "entryDate" });
       if (!db.objectStoreNames.contains("settings")) db.createObjectStore("settings", { keyPath: "key" });
       if (!db.objectStoreNames.contains("crypto")) db.createObjectStore("crypto", { keyPath: "key" });
+      if (!db.objectStoreNames.contains("sync")) db.createObjectStore("sync", { keyPath: "key" });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
@@ -54,4 +55,20 @@ export async function saveEntryRecord(entry) {
 
 export async function getAllEntryRecords() {
   return requestResult((await store("entries")).getAll());
+}
+
+export async function getSyncRecord(key) {
+  return requestResult((await store("sync")).get(key));
+}
+
+export async function saveSyncRecord(record) {
+  return requestResult((await store("sync", "readwrite")).put(record));
+}
+
+export async function deleteSyncRecord(key) {
+  return requestResult((await store("sync", "readwrite")).delete(key));
+}
+
+export async function getAllSyncRecords() {
+  return requestResult((await store("sync")).getAll());
 }

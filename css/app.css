@@ -39,6 +39,10 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .nav a span { width: 16px; text-align: center; font-size: 13px; }
 .sync-state { display: flex; align-items: center; gap: 8px; margin: auto 8px 0; color: var(--muted); font-size: 12px; }
 .sync-dot { width: 7px; height: 7px; border-radius: 50%; background: #55966b; }
+.sync-state[data-status="syncing"] .sync-dot { background: #b78a39; animation: sync-pulse 1s ease-in-out infinite alternate; }
+.sync-state[data-status="offline"] .sync-dot, .sync-state[data-status="error"] .sync-dot { background: var(--muted); }
+.sync-state[data-status="conflict"] .sync-dot { background: var(--accent); }
+@keyframes sync-pulse { to { opacity: .35; } }
 
 main { min-width: 0; }
 .topbar { height: 64px; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 0 36px; color: var(--muted); font-size: 12px; }
