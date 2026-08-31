@@ -79,4 +79,4 @@ See [Poster PDF generation](docs/poster-printing.md) for the vector day-grid mod
 
 ## Continuous deployment
 
-See [GitHub Actions validation and Cloudflare deployment](docs/github-actions.md) for Pull Request validation, automatic `main` deployment, required GitHub secrets, production environment protection, and the rule that D1 migrations remain manual.
+See [GitHub Actions validation and Cloudflare deployment](docs/github-actions.md) for Pull Request validation, automatic `main` deployment, the configured Cloudflare token and GitHub `production` environment secrets, environment protection, and the rule that D1 migrations remain manual.

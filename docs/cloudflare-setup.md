@@ -43,6 +43,8 @@ This document records the Cloudflare configuration used by LifeGrid and the equi
 | Worker Access policy | Active; exact-email allow rule verified with OTP |
 | Allowed identity | `mail.la.costi@gmail.com` |
 | Access application AUD | `c1b646bb3621f45fc2fa108ba7f51d968b07043787b3e41c2f143e85291ba1e9` |
+| CI/CD credential | Restricted `lifegrid-github-actions` API token |
+| GitHub deployment environment | `production`, restricted to `main` |
 | Latest repository deployment | Pending; production deployments currently end on 2026-08-30 |
 | Production migrations | `0001_initial_schema.sql` and `0002_key_config.sql` applied |
 
@@ -222,7 +224,9 @@ curl http://localhost:8787/api/health
 
 The repository contains a GitHub Actions workflow that validates Pull Requests and deploys successful pushes to `main` by invoking Wrangler. Hosting and runtime deployment remain in Cloudflare Workers; GitHub only runs the automation.
 
-The repository owner must add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as GitHub Actions secrets and create the `production` environment before relying on automatic deployment. Do not also enable Cloudflare Workers Builds Git integration, because that would create a second deployment path for the same push.
+The CI/CD dashboard setup was completed on 2026-09-01. A restricted Cloudflare token named `lifegrid-github-actions` was created for the deployment workflow. GitHub stores `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as **environment secrets** under the `production` environment, not as values in the repository. The environment accepts deployments only from `main`; required reviewers and the wait timer are currently disabled.
+
+Do not also enable Cloudflare Workers Builds Git integration, because that would create a second deployment path for the same push. Do not copy the API token into this document, `wrangler.jsonc`, workflow YAML, shell history, or application variables.
 
 See [GitHub Actions validation and Cloudflare deployment](github-actions.md) for the complete behavior, dashboard setup, security boundary, and implementation log.
 
