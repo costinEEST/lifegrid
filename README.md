@@ -12,6 +12,7 @@ An offline-first life calendar that visualizes 90 years day by day and lets you 
 - [Worker API](#worker-api)
 - [Browser synchronization](#browser-synchronization)
 - [Authentication](#authentication)
+- [Poster printing](#poster-printing)
 
 ## Current V1
 
@@ -20,7 +21,7 @@ An offline-first life calendar that visualizes 90 years day by day and lets you 
 - local journal entries and settings stored in IndexedDB
 - timezone-aware current-day rules using the Intl API
 - responsive 90-year canvas visualization
-- B0 landscape poster preview and print stylesheet
+- data-driven B0 landscape SVG poster and single-page PDF print stylesheet
 
 Client-side encryption, the authenticated Worker API, offline-first browser-to-D1 synchronization, production D1 migrations, and Cloudflare Access protection are implemented. Production sign-in with an email one-time PIN has been verified in both private and normal browser sessions. Deployment of the latest repository version containing independent Access JWT validation remains pending.
 
@@ -70,3 +71,7 @@ See [Browser synchronization](docs/browser-sync.md) for the persistent IndexedDB
 ## Authentication
 
 See [Cloudflare Access authentication](docs/cloudflare-access.md) for the Zero Trust organization, signed JWT validation, configuration variables, fail-closed behavior, dashboard procedure, and command log.
+
+## Poster printing
+
+See [Poster PDF generation](docs/poster-printing.md) for the vector day-grid model, B0 printing workflow, resolved blank-PDF defect, and validation log.

@@ -3,6 +3,7 @@ import { createKeyConfig, unlockKey } from "./crypto.js";
 import { getCryptoConfig, saveCryptoConfig } from "./db.js";
 import { displayDate, isoDateInTimeZone, millisecondsUntilDateChanges } from "./dates.js";
 import { loadEntry, loadSettings, migrateLegacyPlaintext, storeEntry, storeSettings } from "./secure-store.js";
+import { renderPoster } from "./poster.js";
 import { downloadKeyConfig, enqueueEntry, enqueueProfile, synchronize } from "./sync.js";
 import { cityTimeZones, deviceTimeZone } from "./timezones.js";
 
@@ -51,7 +52,7 @@ function route() {
     if (link.dataset.route === valid) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });
-  if (valid === "life") requestAnimationFrame(renderLifeGrid);
+  if (valid === "life" || valid === "poster") requestAnimationFrame(renderLifeGrid);
 }
 
 function resolveTimeZone() {
@@ -110,9 +111,12 @@ function renderLifeGrid() {
   elements["life-canvas"].hidden = !valid;
   elements["poster-warning"].hidden = valid;
   elements["print-poster"].disabled = !valid;
-  if (!valid || !elements["life-canvas"].clientWidth) return;
-  const { lived } = drawLifeGrid(elements["life-canvas"], settings.birthDate, settings.lifespan, today);
-  elements["days-lived"].textContent = lived.toLocaleString("en");
+  if (!valid) return;
+  renderPoster(elements["poster-grid"], settings.birthDate, settings.lifespan, today);
+  if (elements["life-canvas"].clientWidth) {
+    const { lived } = drawLifeGrid(elements["life-canvas"], settings.birthDate, settings.lifespan, today);
+    elements["days-lived"].textContent = lived.toLocaleString("en");
+  }
 }
 
 function populateSettings() {
