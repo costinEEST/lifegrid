@@ -108,9 +108,9 @@
         <div class="view-narrow">
           <p class="eyebrow">Poster</p>
           <h1 id="poster-title">Put your days on the wall.</h1>
-          <p class="lede">A print-ready 90 × 366 grid, designed for B0 landscape paper.</p>
+          <p class="lede">Every day in a compact grid sized for practical marking on B0 landscape paper.</p>
           <div class="poster-preview" aria-hidden="true">
-            <svg id="poster-grid" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="LifeGrid poster">
+            <svg id="poster-grid" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="LifeGrid poster" preserveAspectRatio="xMidYMid meet">
               <rect width="1414" height="1000" fill="#ffffff"/>
               <text x="72" y="82" fill="#242521" font-family="Georgia, serif" font-size="34">LIFEGRID</text>
               <text x="72" y="118" fill="#77786f" font-family="Arial, sans-serif" font-size="12" letter-spacing="3">ONE SQUARE PER DAY</text>
@@ -118,15 +118,17 @@
               <path data-poster-path="future" fill="#dfddd5"/>
               <path data-poster-path="past" fill="#242521"/>
               <path data-poster-path="current" fill="#dc5a3c"/>
+              <path data-poster-path="year-start" fill="none" stroke="#dc5a3c" stroke-width="0.65"/>
               <g transform="translate(72 938)" font-family="Arial, sans-serif" font-size="11" fill="#77786f">
                 <rect width="8" height="8" fill="#242521"/><text x="16" y="8">PAST</text>
                 <rect x="78" width="8" height="8" fill="#dc5a3c"/><text x="94" y="8">TODAY</text>
                 <rect x="168" width="8" height="8" fill="#dfddd5"/><text x="184" y="8">FUTURE</text>
+                <rect x="270" width="8" height="8" fill="none" stroke="#dc5a3c" stroke-width="1"/><text x="286" y="8">YEAR START</text>
               </g>
             </svg>
           </div>
           <div class="poster-actions">
-            <div><strong>B0 landscape</strong><span>1414 × 1000 mm · one square per day</span></div>
+            <div><strong>B0 landscape</strong><span id="poster-format-detail">1414 × 1000 mm · one square per day</span></div>
             <button id="print-poster" class="button primary" type="button">Print poster</button>
           </div>
           <p id="poster-warning" class="empty-note" hidden>Add your date of birth before printing.</p>

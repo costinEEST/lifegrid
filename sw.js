@@ -1,4 +1,4 @@
-const CACHE_NAME = "lifegrid-v5";
+const CACHE_NAME = "lifegrid-v7";
 const APP_SHELL = [
   "/",
   "/index.html",

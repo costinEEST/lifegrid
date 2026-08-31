@@ -112,7 +112,8 @@ function renderLifeGrid() {
   elements["poster-warning"].hidden = valid;
   elements["print-poster"].disabled = !valid;
   if (!valid) return;
-  renderPoster(elements["poster-grid"], settings.birthDate, settings.lifespan, today);
+  const poster = renderPoster(elements["poster-grid"], settings.birthDate, settings.lifespan, today);
+  elements["poster-format-detail"].textContent = `1414 × 1000 mm · approximately ${poster.cell.toFixed(1)} mm per square`;
   if (elements["life-canvas"].clientWidth) {
     const { lived } = drawLifeGrid(elements["life-canvas"], settings.birthDate, settings.lifespan, today);
     elements["days-lived"].textContent = lived.toLocaleString("en");
