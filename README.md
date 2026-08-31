@@ -22,7 +22,7 @@ An offline-first life calendar that visualizes 90 years day by day and lets you 
 - responsive 90-year canvas visualization
 - B0 landscape poster preview and print stylesheet
 
-Client-side encryption, the authenticated Worker API, and offline-first browser-to-D1 synchronization are implemented. Production migration, deployment, and Cloudflare Access activation remain deliberate operator steps.
+Client-side encryption, the authenticated Worker API, offline-first browser-to-D1 synchronization, production D1 migrations, and Cloudflare Access protection are implemented. Production sign-in with an email one-time PIN has been verified in both private and normal browser sessions. Deployment of the latest repository version containing independent Access JWT validation remains pending.
 
 ## Run locally
 

@@ -10,7 +10,9 @@ This document describes LifeGrid's Cloudflare Access authentication boundary, JW
 - [Authentication flow](#authentication-flow)
 - [Configuration variables](#configuration-variables)
 - [Failure behavior](#failure-behavior)
-- [Dashboard procedure](#dashboard-procedure)
+- [Completed dashboard configuration](#completed-dashboard-configuration)
+- [Production verification](#production-verification)
+- [OTP and session troubleshooting](#otp-and-session-troubleshooting)
 - [Implementation steps](#implementation-steps)
 - [Commands executed](#commands-executed)
 - [Production boundary](#production-boundary)
@@ -31,8 +33,14 @@ This authentication layer is separate from LifeGrid's encryption password. Cloud
 | Team domain | `lifegrid-costi.cloudflareaccess.com` |
 | JWT issuer | `https://lifegrid-costi.cloudflareaccess.com` |
 | Default identity provider | Cloudflare |
-| Worker Access status | Policy created; final AUD deployment pending |
+| Application name | `lifegrid - Cloudflare Workers` |
+| Protected destination | Worker `lifegrid`, production and preview URLs |
+| Worker Access status | Active and verified |
+| Login method | Cloudflare one-time PIN |
+| Allow selector | `Emails` |
+| Allowed identity | `mail.la.costi@gmail.com` |
 | Application AUD | `c1b646bb3621f45fc2fa108ba7f51d968b07043787b3e41c2f143e85291ba1e9` |
+| JWT-hardened repository deployment | Pending |
 
 Device enrollment, WARP, tunnels, DNS filtering, Browser Isolation, and paid add-ons are not required for LifeGrid.
 
@@ -114,24 +122,54 @@ Do not use the local value `lifegrid-local-development` in production.
 
 Missing configuration fails closed before D1 is queried. Error responses never return JWT contents or cryptographic verification details.
 
-## Dashboard procedure
+## Completed dashboard configuration
 
-After deploying the fail-closed Worker version:
+The following production procedure was completed on 2026-08-31:
 
-1. Open **Compute → Workers & Pages → lifegrid → Access**.
-2. Select **Protect this Worker behind Access**.
-3. Choose **All traffic** so production, previews, `workers.dev`, routes, and future custom domains require sign-in.
-4. Under authentication policy, choose an allow rule restricted to the owner's Cloudflare account/email.
-5. Review the session duration.
-6. Apply Access.
-7. Open **Zero Trust → Access controls → Applications**.
-8. Configure the new `lifegrid` application and copy its AUD tag.
-9. Add the reviewed AUD to `wrangler.jsonc` as `POLICY_AUD`.
-10. Run tests and dry-run, then deploy the final configuration.
-11. Visit the production URL in a private browser window and confirm Cloudflare login appears before LifeGrid.
-12. Confirm authenticated API requests succeed and unauthenticated requests cannot reach the data API.
+1. Opened **Compute → Workers & Pages → lifegrid → Access**.
+2. Selected **Protect this Worker behind Access** for the Worker's production and preview URLs.
+3. Created the Zero Trust Free organization with team name `lifegrid-costi`.
+4. Created the self-hosted application `lifegrid - Cloudflare Workers`.
+5. Selected Cloudflare one-time PIN as the login method.
+6. Created an `Allow` policy restricted to the exact owner address.
+7. Corrected the rule selector from **Emails ending in** to **Emails**. The final rule value is `mail.la.costi@gmail.com`.
+8. Copied the application AUD into `wrangler.jsonc` as `POLICY_AUD`.
+9. Enabled Access protection for the existing production Worker.
 
-There is a short planned maintenance interval between applying Access and deploying the AUD: static assets are protected, while data endpoints remain fail-closed with `503` unless Cloudflare supplies `ctx.access` directly.
+The exact-address selector is important. **Emails ending in** expects a domain suffix, not a complete mailbox. Using `gmail.com` there would grant access to every matching Gmail identity and is not appropriate for this single-user application.
+
+## Production verification
+
+The production URL is:
+
+```text
+https://lifegrid.costineest.workers.dev
+```
+
+Verification completed on 2026-08-31:
+
+1. An unauthenticated private session was redirected to the Cloudflare Access login page before LifeGrid loaded.
+2. Access accepted `mail.la.costi@gmail.com` and delivered a fresh one-time PIN immediately.
+3. The PIN completed authentication and allowed the protected application to open.
+4. A normal browser session was also verified successfully after its stale Access state cleared.
+
+This confirms the destination, identity provider, exact-email allow policy, OTP delivery, and Access session flow. It does not by itself prove that the latest Worker code is deployed. A read-only deployment-history check found that production deployments currently end on 2026-08-30, before the independent JWT verifier was implemented on 2026-08-31.
+
+## OTP and session troubleshooting
+
+If Access displays **Enter your code** but no email arrives:
+
+1. Confirm the application still has an active `Allow` policy using **Emails** with the exact address `mail.la.costi@gmail.com`.
+2. Do not use **Emails ending in** with a complete address and do not substitute the broad `gmail.com` domain.
+3. Close old Access tabs, wait briefly for policy propagation, and request one fresh code from a private browser session.
+4. Search the mailbox, Spam, and All Mail for messages from `noreply@notify.cloudflare.com`.
+5. Remember that requesting another PIN invalidates the previous PIN and each code expires after ten minutes.
+6. Check [Cloudflare Status](https://www.cloudflarestatus.com/) if the dashboard reports an Access degradation.
+7. If one address consistently fails while another allowed address succeeds, contact Cloudflare Support to check whether the failing recipient is on an email suppression list.
+
+Cloudflare intentionally shows a generic message saying that a code was sent even when an identity does not match an allow policy. Merely requesting a PIN without submitting it also does not create a completed Access authentication event.
+
+A service worker registered for `lifegrid.costineest.workers.dev` cannot control the separate `lifegrid-costi.cloudflareaccess.com` login origin. If private browsing works but a normal window does not, stale Access cookies or an old login session are more likely than the LifeGrid service worker. Clear only the Access-domain cookies first. Clearing all LifeGrid site data can also delete unsynchronized IndexedDB data, so confirm the sidebar reports `Synced` before broader storage cleanup.
 
 ## Implementation steps
 
@@ -237,15 +275,37 @@ git status --short
 
 Recorded result on 2026-08-31: all 22 tests passed, the static build completed, and Wrangler `4.127.1` reported `DB`, `ASSETS`, `TEAM_DOMAIN`, and `POLICY_AUD`. Dry-run exited without uploading, the whitespace check passed, and Git listed only the AUD configuration and documentation updates.
 
+### 7. Reconcile documentation with production verification
+
+After the operator corrected the exact-email policy and verified OTP login in private and normal browser sessions, the repository documentation was inspected with:
+
+```sh
+git status --short
+rg -n "Access|OTP|one-time|Email domain|Emails|cookie|private|incognito|suppression|white-unit|lifegrid-costi" README.md docs wrangler.jsonc
+rg -n "pending|remain|unchanged|not configured|not activate|not deploy|After the final deployment|production migration|Access activation|final deployment|planned maintenance" README.md docs/*.md
+sed -n '1,280p' docs/cloudflare-access.md
+sed -n '1,250p' docs/cloudflare-setup.md
+sed -n '1,120p' README.md
+sed -n '205,255p' docs/d1-data-model.md
+sed -n '175,215p' docs/worker-api.md
+sed -n '230,265p' docs/browser-sync.md
+cat wrangler.jsonc
+npx --yes wrangler@latest deployments list
+```
+
+Result: the review found stale pre-production boundary statements in the README and four implementation documents. The deployment-history command reported four production deployments on 2026-08-30, with the latest at `2026-08-30T21:57:28.104Z` using version `0a5aeb64-399b-4db1-aa61-50a70b79bf75`. No deployment dated after the 2026-08-31 JWT implementation was present. Documentation was updated to preserve the historical stage results, record the completed Access edge verification, and keep deployment of the JWT-hardened repository version explicitly pending.
+
 ## Production boundary
 
-The initial JWT implementation did not activate Access, deploy the Worker, or change production D1 data. The operator subsequently created the Worker Access application and supplied its public AUD for the final configuration. Production D1 data was not changed while adding the AUD.
+The initial JWT implementation stage did not activate Access, deploy the Worker, or change production D1 data. The operator subsequently created the Worker Access application, supplied its public AUD, activated the exact-email allow policy, and verified OTP authentication in front of the existing production deployment.
 
-Local development continues through `ctx.access`. After the final deployment, production data routes accept only a trusted platform identity or an application JWT matching both the configured issuer and AUD.
+Local development continues through `ctx.access`. After the current repository version is deployed, production data routes will independently accept only a trusted platform identity or an application JWT matching both the configured issuer and AUD. Until then, Cloudflare Access still protects the production destination at the edge, but the repository's defense-in-depth JWT verification is not yet confirmed in production.
 
 ## Official references
 
 - [Cloudflare Access for Workers](https://developers.cloudflare.com/workers/configuration/cloudflare-access/)
 - [Validate Access JWTs](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/)
 - [Access application token](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/)
+- [One-time PIN login](https://developers.cloudflare.com/cloudflare-one/integrations/identity-providers/one-time-pin/)
+- [Access troubleshooting](https://developers.cloudflare.com/cloudflare-one/troubleshooting/access/)
 - [`jose` documentation](https://github.com/panva/jose)

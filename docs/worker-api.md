@@ -25,7 +25,7 @@ Migration [`0002_key_config.sql`](../migrations/0002_key_config.sql) adds the on
 
 The API accepts only encrypted payloads and synchronization metadata. The encryption password and derived AES key remain in browser memory and must never be sent to the Worker.
 
-Cloudflare Access must also be enabled for all Worker traffic before production use. Worker-level identity validation is defense in depth and fails closed while Access is not configured.
+Cloudflare Access is enabled for the production Worker and restricts access to the configured exact email address. Worker-level identity validation provides defense in depth and fails closed if Access configuration is missing or invalid.
 
 See [Cloudflare Access authentication](cloudflare-access.md) for the complete JWT model, configuration, dashboard sequence, and validation log.
 
@@ -187,6 +187,4 @@ Recorded result on 2026-08-30:
 
 ## Production boundary
 
-No remote migration or deployment was performed in this stage. `lifegrid-production` remains unchanged.
-
-After review, the next production sequence is to list and apply remote migrations, deploy the fail-closed Worker, and immediately enable Cloudflare Access for all traffic with an allow policy restricted to the owner's email address. Those state-changing commands require explicit approval and will be documented when executed.
+No remote migration or deployment was performed during this API implementation stage. Production was subsequently migrated and deployed after the local API, encryption, and synchronization checks passed. Cloudflare Access now protects the Worker with an exact-email allow policy. The newer defense-in-depth JWT implementation exists in the repository, but the deployment history confirms that this latest version still needs a production deployment.

@@ -245,4 +245,4 @@ The user subsequently completed the online/offline browser flow successfully: lo
 
 ## Production boundary
 
-No remote D1 migration and no Worker deployment is performed by this implementation. The local Wrangler Access identity is only a development simulation. Production remains unchanged until remote migration, deployment, and the Cloudflare Access allow policy are explicitly approved.
+No remote D1 migration or Worker deployment occurred during the initial synchronization implementation stage. The production migrations and Worker deployment were completed subsequently, and Cloudflare Access now protects production with an exact-email allow policy. The local Wrangler Access identity remains a development-only simulation.

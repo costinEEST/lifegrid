@@ -218,18 +218,23 @@ Recorded result on 2026-08-30:
 
 ## Production procedure
 
-No production migration was run while creating this model.
+No production migration was run during the initial model implementation. After the Worker API, browser encryption, and synchronization tests passed, the production migrations were reviewed and applied on 2026-08-30.
 
-After the Worker API and browser encryption are implemented and local tests pass, review pending production migrations:
+The migration state was checked with:
 
 ```sh
 npm run db:migrations:list:remote
 ```
 
-Then, with explicit approval, apply them:
+The approved production application used:
 
 ```sh
 npm run db:migrate:remote
 ```
 
-The second command changes `lifegrid-production`. Record its timestamp and result in this document when it is eventually executed.
+Wrangler executed `0001_initial_schema.sql` and `0002_key_config.sql` against `lifegrid-production`. A subsequent remote migration listing reported `No migrations to apply`. Remote schema inspection confirmed the expected tables, indexes, triggers, and the following D1 migration records:
+
+| ID | Migration | Applied at |
+| --- | --- | --- |
+| 1 | `0001_initial_schema.sql` | `2026-08-30 21:22:44` |
+| 2 | `0002_key_config.sql` | `2026-08-30 21:22:44` |

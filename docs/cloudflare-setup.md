@@ -39,7 +39,12 @@ This document records the Cloudflare configuration used by LifeGrid and the equi
 | Zero Trust plan | Free |
 | Access team name | `lifegrid-costi` |
 | Access team domain | `lifegrid-costi.cloudflareaccess.com` |
-| Worker Access policy | Created; final AUD deployment pending |
+| Production Worker URL | `https://lifegrid.costineest.workers.dev` |
+| Worker Access policy | Active; exact-email allow rule verified with OTP |
+| Allowed identity | `mail.la.costi@gmail.com` |
+| Access application AUD | `c1b646bb3621f45fc2fa108ba7f51d968b07043787b3e41c2f143e85291ba1e9` |
+| Latest repository deployment | Pending; production deployments currently end on 2026-08-30 |
+| Production migrations | `0001_initial_schema.sql` and `0002_key_config.sql` applied |
 
 The D1 database ID is a resource identifier, not an authentication secret. API tokens, `.dev.vars`, and `.env` files must never be committed.
 
@@ -105,7 +110,9 @@ The password-derived key lifecycle, AES-GCM payload format, IndexedDB upgrade, p
 
 ## Cloudflare Access
 
-The Zero Trust Free organization uses team name `lifegrid-costi` and team domain `lifegrid-costi.cloudflareaccess.com`. The Worker validates signed Access application JWTs in addition to the local `ctx.access` simulation. See [Cloudflare Access authentication](cloudflare-access.md) for the security model, variables, dashboard procedure, and implementation log.
+The Zero Trust Free organization uses team name `lifegrid-costi` and team domain `lifegrid-costi.cloudflareaccess.com`. The `lifegrid - Cloudflare Workers` application protects the Worker's production and preview URLs. Its active `Allow` policy uses the exact-address selector **Emails** with `mail.la.costi@gmail.com`; do not use **Emails ending in** with a complete address and do not allow the broad `gmail.com` domain.
+
+Production one-time PIN authentication was verified on 2026-08-31 in a private browser session and then in a normal session. An initially stale normal-browser Access session was resolved by starting a fresh session; it was not caused by the LifeGrid service worker. This verifies the Cloudflare Access edge configuration, but the deployment history shows that the latest repository version containing independent JWT validation has not yet been deployed. See [Cloudflare Access authentication](cloudflare-access.md) for the security model, variables, completed dashboard procedure, OTP troubleshooting, and implementation log.
 
 ## Wrangler commands
 
@@ -192,6 +199,8 @@ npm run deploy
 > **Production change:** this builds the frontend and uploads the Worker and static assets to Cloudflare.
 
 The first deployment may open a browser and ask you to authenticate with Cloudflare. Do not store Cloudflare credentials in this repository.
+
+As of the read-only deployment check on 2026-08-31, the newest production deployment is from 2026-08-30. Run this command only after reviewing the current changes to deploy the repository version containing independent Access JWT validation.
 
 ## API checks
 
