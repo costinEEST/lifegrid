@@ -13,6 +13,7 @@ An offline-first life calendar that visualizes 90 years day by day and lets you 
 - [Browser synchronization](#browser-synchronization)
 - [Authentication](#authentication)
 - [Poster printing](#poster-printing)
+- [Continuous deployment](#continuous-deployment)
 
 ## Current V1
 
@@ -75,3 +76,7 @@ See [Cloudflare Access authentication](docs/cloudflare-access.md) for the Zero T
 ## Poster printing
 
 See [Poster PDF generation](docs/poster-printing.md) for the vector day-grid model, B0 printing workflow, resolved blank-PDF defect, and validation log.
+
+## Continuous deployment
+
+See [GitHub Actions validation and Cloudflare deployment](docs/github-actions.md) for Pull Request validation, automatic `main` deployment, required GitHub secrets, production environment protection, and the rule that D1 migrations remain manual.

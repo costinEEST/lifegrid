@@ -21,7 +21,7 @@ This document records the Cloudflare configuration used by LifeGrid and the equi
   - [Apply migrations to production](#apply-migrations-to-production)
   - [Deploy production](#deploy-production)
 - [API checks](#api-checks)
-- [Optional Git-triggered Cloudflare deployment](#optional-git-triggered-cloudflare-deployment)
+- [GitHub Actions deployment](#github-actions-deployment)
 - [Safety checklist](#safety-checklist)
 - [Official documentation](#official-documentation)
 
@@ -116,12 +116,12 @@ Production one-time PIN authentication was verified on 2026-08-31 in a private b
 
 ## Wrangler commands
 
-Wrangler is run through `npx`, so a global installation is not required. The project currently uses `wrangler@latest`; for reproducible production builds, a pinned development dependency and lockfile can be added later.
+Wrangler is installed as the exact development dependency `wrangler@4.127.1`. npm scripts resolve this project-local executable, so a global installation is not required and local/CI builds use the same version.
 
 ### Check the installed/resolved version
 
 ```sh
-npx --yes wrangler@latest --version
+npx wrangler --version
 ```
 
 The configuration was initially validated with Wrangler `4.127.1`.
@@ -138,7 +138,7 @@ This recreates the ignored `dist/` directory from the frontend source files.
 
 ```sh
 npm run build
-npx --yes wrangler@latest deploy --dry-run
+npm run deploy:dry-run
 ```
 
 The dry-run must list both bindings:
@@ -218,26 +218,13 @@ After local startup, test them using the URL printed by Wrangler, typically:
 curl http://localhost:8787/api/health
 ```
 
-## Optional Git-triggered Cloudflare deployment
+## GitHub Actions deployment
 
-Deployment and hosting are performed by Cloudflare, not GitHub. GitHub only stores the source code and can notify Cloudflare when a new commit should trigger a build. This optional integration has not been configured yet.
+The repository contains a GitHub Actions workflow that validates Pull Requests and deploys successful pushes to `main` by invoking Wrangler. Hosting and runtime deployment remain in Cloudflare Workers; GitHub only runs the automation.
 
-When the Worker is ready for continuous deployment in Cloudflare:
+The repository owner must add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as GitHub Actions secrets and create the `production` environment before relying on automatic deployment. Do not also enable Cloudflare Workers Builds Git integration, because that would create a second deployment path for the same push.
 
-1. Open **Workers & Pages → Create application**.
-2. Select **Import a repository**.
-3. Connect the GitHub account and select `costinEEST/lifegrid`.
-4. Use `main` as the production branch.
-5. Ensure the Cloudflare Worker name is `lifegrid`, matching `wrangler.jsonc`.
-6. Set the build command to `npm run build`.
-7. Keep the production deploy command as `npx wrangler deploy`.
-8. Save and deploy.
-
-Cloudflare Workers Builds then checks out the source from GitHub, executes the configured commands, and deploys the resulting Worker and assets to Cloudflare. GitHub does not host or deploy the application.
-
-LifeGrid currently targets Cloudflare Workers with Static Assets rather than Cloudflare Pages. If Pages were used instead, the deployment target and hosting platform would still be Cloudflare Pages; GitHub could only provide the repository and deployment trigger.
-
-Because `wrangler.jsonc` already contains the production D1 binding, it should remain the source of truth. Avoid maintaining a conflicting binding manually in the Cloudflare dashboard.
+See [GitHub Actions validation and Cloudflare deployment](github-actions.md) for the complete behavior, dashboard setup, security boundary, and implementation log.
 
 ## Safety checklist
 
@@ -246,7 +233,7 @@ Before a production migration or deployment:
 - confirm `git status` contains only intended changes;
 - run `npm run build`;
 - run JavaScript syntax checks or the project test suite;
-- run `npx --yes wrangler@latest deploy --dry-run`;
+- run `npm run deploy:dry-run`;
 - apply and test migrations locally;
 - review which D1 database is selected in `wrangler.jsonc`;
 - never commit tokens, passwords, encryption keys, `.dev.vars`, or `.env` files.
