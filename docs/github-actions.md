@@ -8,6 +8,7 @@ LifeGrid uses GitHub Actions to validate every Pull Request and to invoke Wrangl
 - [Required GitHub configuration](#required-github-configuration)
 - [Cloudflare API token](#cloudflare-api-token)
 - [Production environment](#production-environment)
+- [Inspect workflows with GitHub CLI](#inspect-workflows-with-github-cli)
 - [Deployment safety](#deployment-safety)
 - [Implementation steps](#implementation-steps)
 - [Commands executed](#commands-executed)
@@ -24,6 +25,8 @@ The workflow is stored in [`.github/workflows/deploy.yml`](../.github/workflows/
 | Manual `workflow_dispatch` | Yes | Yes, after validation |
 
 Validation installs the exact lockfile with `npm ci`, runs all automated tests, builds static assets, and asks the pinned Wrangler version to bundle the Worker with `--dry-run`. The production job runs only after validation succeeds.
+
+Both build steps pass `${{ github.sha }}` as `LIFEGRID_BUILD_SHA`. The build embeds the full commit in generated metadata, displays its first seven characters in the application, and uses it to version the production service-worker cache.
 
 The deployment job uses the official `cloudflare/wrangler-action@v4`, the `production` GitHub environment, read-only repository permissions, a 15-minute timeout, and a concurrency group that prevents overlapping production deployments.
 
@@ -85,6 +88,51 @@ The reviewed environment configuration completed on 2026-09-01 is:
 
 Restricting the environment to `main` adds a dashboard-side boundary in addition to the workflow trigger. Optional protection rules can later require manual approval or a wait timer before the deploy job receives its secrets.
 
+## Inspect workflows with GitHub CLI
+
+On macOS, install the GitHub CLI with Homebrew, verify the executable, and authenticate through the browser:
+
+```sh
+brew install gh
+gh --version
+gh auth login
+gh auth status
+```
+
+For this repository, select `GitHub.com`, the existing `SSH` Git protocol, and browser-based authentication when prompted by `gh auth login`. Authentication is stored by GitHub CLI outside the repository.
+
+List the latest runs of the deployment workflow:
+
+```sh
+gh run list --workflow deploy.yml --limit 5
+```
+
+Inspect a specific run and its complete log:
+
+```sh
+gh run view 33441076345
+gh run view 33441076345 --log
+```
+
+For a focused job inspection, copy its ID from `gh run view` and run:
+
+```sh
+gh run view --job 99649165547
+gh run view --job 99649230004
+```
+
+Run `33441076345`, triggered by commit `a35331b` on 2026-09-01 Europe/Bucharest time, confirmed the first successful automatic production deployment through this workflow:
+
+- `Test and build` passed all 25 tests with zero failures;
+- the static build and Wrangler dry-run passed;
+- `Deploy production Worker` uploaded the Worker and five changed assets;
+- Cloudflare exposed the expected `DB`, `ASSETS`, `TEAM_DOMAIN`, and `POLICY_AUD` bindings;
+- the deployed Worker URL was `https://lifegrid.costineest.workers.dev`;
+- Cloudflare reported version ID `91347d87-d549-46b5-b092-b6bf218d2b7c`;
+- GitHub masked the API token and account ID as `***` in the log.
+
+The `UNKNOWN STEP` labels printed by `gh run view --log` are CLI formatting labels for this run, not workflow failures. The run and both jobs completed successfully.
+
 ## Deployment safety
 
 - D1 migration commands are deliberately absent from the workflow. Production schema changes remain manual, reviewed operations.
@@ -107,6 +155,7 @@ Restricting the environment to `main` adds a dashboard-side boundary in addition
 9. Created the restricted `lifegrid-github-actions` Cloudflare API token.
 10. Created the GitHub `production` environment, restricted it to `main`, and stored both credentials as environment secrets.
 11. Reviewed the final dashboard configuration without exposing either secret value.
+12. Installed and authenticated GitHub CLI, then inspected the automatic workflow run and complete deployment log.
 
 ## Commands executed
 
@@ -132,6 +181,13 @@ sed -n '1,280p' docs/cloudflare-setup.md
 sed -n '1,120p' README.md
 sed -n '1,220p' .github/workflows/deploy.yml
 rg -n -i 'repository secrets|must add.*CLOUDFLARE|create the production environment|secrets and variables.*Actions|lifegrid-github-actions|environment secrets|Selected branches' --glob '*.md' --glob '!node_modules/**'
+brew install gh
+gh --version
+gh auth login
+gh auth status
+gh run list --workflow deploy.yml --limit 5
+gh run view 33441076345
+gh run view 33441076345 --log
 ```
 
 Recorded dependency result on 2026-08-31: npm installed 38 packages, audited 40 packages, and reported zero vulnerabilities.
@@ -142,10 +198,13 @@ Recorded dashboard configuration on 2026-09-01: the restricted Cloudflare token 
 
 Recorded documentation audit on 2026-09-01: every Markdown file retained its table of contents, the obsolete repository-secret instructions were removed, the final dashboard settings were consistent across the README and both deployment guides, and `git diff --check` reported no whitespace errors. One initial read-only search used unsafe shell quoting around Markdown backticks and attempted to execute the word `production`; the shell returned `command not found`, no file or external resource was changed, and the search was rerun with single-quoted patterns as shown above.
 
+Recorded GitHub CLI inspection on 2026-09-01: run `33441076345` completed successfully in 36 seconds. The validation job took 11 seconds and the production deployment job took 17 seconds. Wrangler `4.127.1` deployed Cloudflare version `91347d87-d549-46b5-b092-b6bf218d2b7c`; no secret value was exposed in the captured output.
+
 ## Official references
 
 - [Cloudflare Workers GitHub Actions](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
 - [Cloudflare Wrangler Action](https://github.com/cloudflare/wrangler-action)
 - [GitHub Actions: building and testing Node.js](https://docs.github.com/en/actions/tutorials/build-and-test-code/nodejs)
+- [GitHub CLI quickstart](https://docs.github.com/en/github-cli/github-cli/quickstart)
 - [GitHub encrypted secrets](https://docs.github.com/en/actions/security-guides/using-secrets-in-github-actions)
 - [GitHub deployment environments](https://docs.github.com/en/actions/deployment/targeting-different-environments/using-environments-for-deployment)

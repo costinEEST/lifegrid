@@ -45,7 +45,7 @@ This document records the Cloudflare configuration used by LifeGrid and the equi
 | Access application AUD | `c1b646bb3621f45fc2fa108ba7f51d968b07043787b3e41c2f143e85291ba1e9` |
 | CI/CD credential | Restricted `lifegrid-github-actions` API token |
 | GitHub deployment environment | `production`, restricted to `main` |
-| Latest repository deployment | Pending; production deployments currently end on 2026-08-30 |
+| Latest verified workflow deployment | Run `33441076345`; commit `a35331b`; Cloudflare version `91347d87-d549-46b5-b092-b6bf218d2b7c` |
 | Production migrations | `0001_initial_schema.sql` and `0002_key_config.sql` applied |
 
 The D1 database ID is a resource identifier, not an authentication secret. API tokens, `.dev.vars`, and `.env` files must never be committed.
@@ -114,7 +114,7 @@ The password-derived key lifecycle, AES-GCM payload format, IndexedDB upgrade, p
 
 The Zero Trust Free organization uses team name `lifegrid-costi` and team domain `lifegrid-costi.cloudflareaccess.com`. The `lifegrid - Cloudflare Workers` application protects the Worker's production and preview URLs. Its active `Allow` policy uses the exact-address selector **Emails** with `mail.la.costi@gmail.com`; do not use **Emails ending in** with a complete address and do not allow the broad `gmail.com` domain.
 
-Production one-time PIN authentication was verified on 2026-08-31 in a private browser session and then in a normal session. An initially stale normal-browser Access session was resolved by starting a fresh session; it was not caused by the LifeGrid service worker. This verifies the Cloudflare Access edge configuration, but the deployment history shows that the latest repository version containing independent JWT validation has not yet been deployed. See [Cloudflare Access authentication](cloudflare-access.md) for the security model, variables, completed dashboard procedure, OTP troubleshooting, and implementation log.
+Production one-time PIN authentication was verified on 2026-08-31 in a private browser session and then in a normal session. An initially stale normal-browser Access session was resolved by starting a fresh session; it was not caused by the LifeGrid service worker. GitHub Actions subsequently deployed the repository version containing independent JWT validation in successful run `33441076345` on 2026-09-01. Repeat the authenticated browser flow after that deployment to complete runtime acceptance of the defense-in-depth verifier. See [Cloudflare Access authentication](cloudflare-access.md) for the security model, variables, completed dashboard procedure, OTP troubleshooting, and implementation log.
 
 ## Wrangler commands
 
@@ -202,7 +202,7 @@ npm run deploy
 
 The first deployment may open a browser and ask you to authenticate with Cloudflare. Do not store Cloudflare credentials in this repository.
 
-As of the read-only deployment check on 2026-08-31, the newest production deployment is from 2026-08-30. Run this command only after reviewing the current changes to deploy the repository version containing independent Access JWT validation.
+The first GitHub Actions production deployment completed on 2026-09-01. For normal `main` changes, rely on the validated automatic workflow instead of running this manual command a second time. Keep the command for deliberate recovery or operator-controlled deployment after reviewing the current changes.
 
 ## API checks
 

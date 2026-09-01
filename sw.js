@@ -1,9 +1,10 @@
-const CACHE_NAME = "lifegrid-v7";
+const CACHE_NAME = "lifegrid-__LIFEGRID_BUILD_VERSION__";
 const APP_SHELL = [
   "/",
   "/index.html",
   "/css/app.css",
   "/js/app.js",
+  "/js/build-info.js",
   "/js/api.js",
   "/js/calendar.js",
   "/js/crypto.js",

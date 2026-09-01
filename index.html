@@ -56,6 +56,7 @@
 
     <main>
       <header class="topbar">
+        <a id="build-version" class="build-version" href="" target="_blank" rel="noreferrer">Version dev</a>
         <span id="location-label">Detecting timezone…</span>
         <span id="network-label" class="network-label"></span>
         <button id="lock-app" class="text-button" type="button">Lock</button>
@@ -97,9 +98,13 @@
             <div class="life-stat"><strong id="days-lived">—</strong><span>days lived</span></div>
           </div>
           <div class="canvas-card">
-            <canvas id="life-canvas" aria-label="A grid showing every day in a 90-year life"></canvas>
-            <div class="legend"><span><i class="past"></i>Past</span><span><i class="current"></i>Today</span><span><i class="future"></i>Future</span></div>
+            <div id="life-canvas-wrap" class="life-canvas-wrap">
+              <canvas id="life-canvas" tabindex="0" aria-label="A grid showing every day in a 90-year life" aria-describedby="life-instructions"></canvas>
+              <div id="life-tooltip" class="life-tooltip" role="tooltip" hidden></div>
+            </div>
+            <div class="legend"><span><i class="past"></i>Past</span><span><i class="current"></i>Today</span><span><i class="journal"></i>Journal</span><span><i class="future"></i>Future</span></div>
           </div>
+          <p id="life-instructions" class="life-instructions">Hover or focus the grid to inspect a date. Select a journal-marked day to read its entry.</p>
           <p id="life-empty" class="empty-note" hidden>Add your date of birth in Settings to generate your LifeGrid.</p>
         </div>
       </section>
@@ -157,6 +162,23 @@
         </div>
       </section>
     </main>
+
+    <dialog id="entry-dialog" class="entry-dialog" aria-labelledby="entry-dialog-date">
+      <form method="dialog" class="entry-dialog-card">
+        <div class="entry-dialog-head">
+          <div>
+            <p class="eyebrow">Journal entry</p>
+            <h2 id="entry-dialog-date"></h2>
+          </div>
+          <button class="entry-dialog-close" type="submit" value="close" aria-label="Close entry">×</button>
+        </div>
+        <p id="entry-dialog-text" class="entry-dialog-text"></p>
+        <div class="entry-dialog-actions">
+          <button id="entry-dialog-today" class="button" type="button" hidden>Edit today</button>
+          <button class="button primary" type="submit" value="close">Close</button>
+        </div>
+      </form>
+    </dialog>
   </div>
 
   <script type="module" src="/js/app.js"></script>

@@ -6,6 +6,7 @@
   --muted: #77786f;
   --line: #d9d6cd;
   --accent: #dc5a3c;
+  --journal: #347c78;
   --future: #dfddd5;
   --sidebar: 230px;
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -46,6 +47,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 
 main { min-width: 0; }
 .topbar { height: 64px; display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 0 36px; color: var(--muted); font-size: 12px; }
+.build-version { margin-right: auto; color: var(--muted); text-decoration: none; }
+.build-version:hover { color: var(--ink); text-decoration: underline; }
 .network-label { padding-left: 12px; border-left: 1px solid var(--line); }
 .text-button { padding: 0; border: 0; color: var(--muted); background: transparent; cursor: pointer; font-size: 12px; }
 .text-button:hover { color: var(--ink); }
@@ -76,12 +79,27 @@ h1 { margin: 0; max-width: 800px; font-family: Georgia, "Times New Roman", serif
 .life-stat strong { font-family: Georgia, serif; font-size: 34px; font-weight: 400; }
 .life-stat span { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .1em; }
 .canvas-card { padding: clamp(14px, 3vw, 30px); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
-#life-canvas { display: block; width: 100%; height: auto; aspect-ratio: 3.25 / 1; }
+.life-canvas-wrap { position: relative; }
+#life-canvas { display: block; width: 100%; height: auto; aspect-ratio: 3.25 / 1; cursor: crosshair; outline: none; }
+#life-canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: 5px; }
+.life-tooltip { position: absolute; z-index: 3; max-width: min(280px, calc(100% - 16px)); padding: 8px 10px; border: 1px solid var(--line); border-radius: 7px; color: var(--paper); background: var(--ink); box-shadow: 0 8px 24px rgba(36,37,33,.18); pointer-events: none; transform: translate(-50%, calc(-100% - 10px)); font-size: 11px; line-height: 1.4; white-space: nowrap; }
+.life-tooltip[data-entry="true"]::after { content: " · Journal entry"; color: #9bd4cf; }
 .legend { display: flex; justify-content: flex-end; gap: 18px; margin-top: 18px; color: var(--muted); font-size: 11px; }
 .legend span { display: flex; align-items: center; gap: 6px; }
 .legend i { width: 8px; height: 8px; border-radius: 2px; }
-.legend .past { background: var(--ink); }.legend .current { background: var(--accent); }.legend .future { background: var(--future); }
+.legend .past { background: var(--ink); }.legend .current { background: var(--accent); }.legend .journal { background: var(--journal); }.legend .future { background: var(--future); }
+.life-instructions { margin: 10px 2px 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
 .empty-note { padding: 14px 16px; border-left: 2px solid var(--accent); color: var(--muted); background: rgba(255,255,255,.35); font-size: 13px; }
+
+.entry-dialog { width: min(620px, calc(100% - 32px)); max-height: calc(100dvh - 32px); padding: 0; overflow: auto; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); background: var(--panel); box-shadow: 0 24px 80px rgba(36,37,33,.24); }
+.entry-dialog::backdrop { background: rgba(36,37,33,.38); backdrop-filter: blur(3px); }
+.entry-dialog-card { padding: clamp(22px, 5vw, 38px); }
+.entry-dialog-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.entry-dialog-head .eyebrow { margin-bottom: 10px; }
+.entry-dialog h2 { margin: 0; font-family: Georgia, serif; font-size: clamp(28px, 5vw, 42px); font-weight: 400; line-height: 1.08; }
+.entry-dialog-close { padding: 0; border: 0; color: var(--muted); background: transparent; cursor: pointer; font-size: 28px; line-height: 1; }
+.entry-dialog-text { min-height: 120px; margin: 32px 0; white-space: pre-wrap; overflow-wrap: anywhere; font-family: Georgia, serif; font-size: 18px; line-height: 1.7; }
+.entry-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; }
 
 .poster-preview { position: relative; display: grid; aspect-ratio: 1.414; place-items: center; overflow: hidden; border: 1px solid var(--line); background: #fff; box-shadow: 0 18px 50px rgba(48,45,38,.08); }
 #poster-grid { display: block; width: 100%; height: 100%; object-fit: contain; }

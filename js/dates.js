@@ -28,6 +28,12 @@ export function addYears(value, years) {
   return date.toISOString().slice(0, 10);
 }
 
+export function addDays(value, days) {
+  const date = parseIsoDate(value);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 export function daysBetween(start, end) {
   return Math.floor((parseIsoDate(end) - parseIsoDate(start)) / 86_400_000);
 }
@@ -40,6 +46,18 @@ export function displayDate(iso, timeZone) {
     weekday: new Intl.DateTimeFormat("en", { timeZone: "UTC", weekday: "long" }).format(date),
     date: new Intl.DateTimeFormat("en", { timeZone: "UTC", day: "numeric", month: "long" }).format(date)
   };
+}
+
+export function formatCalendarDate(iso, locales = navigator.languages) {
+  const date = new Date(`${iso}T12:00:00Z`);
+  const formatted = new Intl.DateTimeFormat(locales, {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    year: "numeric"
+  }).format(date);
+  return formatted.charAt(0).toLocaleUpperCase(locales) + formatted.slice(1);
 }
 
 export function millisecondsUntilDateChanges(timeZone) {

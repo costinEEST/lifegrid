@@ -100,7 +100,7 @@ The sidebar status supports:
 
 The status dot changes color and animates during synchronization. Saving profile or journal data triggers a pass without delaying the local success message. The browser `online` event triggers another pass; the `offline` event immediately changes the status.
 
-The service worker does not intercept or cache `/api/*` responses. Static assets use the `lifegrid-v4` cache and include `api.js` and `sync.js`.
+The service worker does not intercept or cache `/api/*` responses. Static assets include `api.js`, `sync.js`, and generated build metadata. The initial synchronization implementation used the fixed `lifegrid-v4` cache; current builds replace a service-worker placeholder with a commit-derived cache version. Local dirty builds also receive a unique suffix, preventing stale development assets.
 
 ## Implementation steps
 

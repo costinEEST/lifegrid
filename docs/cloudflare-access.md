@@ -40,7 +40,7 @@ This authentication layer is separate from LifeGrid's encryption password. Cloud
 | Allow selector | `Emails` |
 | Allowed identity | `mail.la.costi@gmail.com` |
 | Application AUD | `c1b646bb3621f45fc2fa108ba7f51d968b07043787b3e41c2f143e85291ba1e9` |
-| JWT-hardened repository deployment | Pending |
+| JWT-hardened repository deployment | Deployed by GitHub Actions run `33441076345`; browser revalidation pending |
 
 Device enrollment, WARP, tunnels, DNS filtering, Browser Isolation, and paid add-ons are not required for LifeGrid.
 
@@ -153,7 +153,7 @@ Verification completed on 2026-08-31:
 3. The PIN completed authentication and allowed the protected application to open.
 4. A normal browser session was also verified successfully after its stale Access state cleared.
 
-This confirms the destination, identity provider, exact-email allow policy, OTP delivery, and Access session flow. It does not by itself prove that the latest Worker code is deployed. A read-only deployment-history check found that production deployments currently end on 2026-08-30, before the independent JWT verifier was implemented on 2026-08-31.
+This confirms the destination, identity provider, exact-email allow policy, OTP delivery, and Access session flow. At that time, a read-only deployment-history check found that production deployments ended on 2026-08-30, before the independent JWT verifier was implemented. GitHub Actions run `33441076345` subsequently deployed commit `a35331b` and Cloudflare version `91347d87-d549-46b5-b092-b6bf218d2b7c` successfully on 2026-09-01. The authenticated browser checklist still needs to be repeated against that deployed version.
 
 ## OTP and session troubleshooting
 
@@ -295,11 +295,13 @@ npx --yes wrangler@latest deployments list
 
 Result: the review found stale pre-production boundary statements in the README and four implementation documents. The deployment-history command reported four production deployments on 2026-08-30, with the latest at `2026-08-30T21:57:28.104Z` using version `0a5aeb64-399b-4db1-aa61-50a70b79bf75`. No deployment dated after the 2026-08-31 JWT implementation was present. Documentation was updated to preserve the historical stage results, record the completed Access edge verification, and keep deployment of the JWT-hardened repository version explicitly pending.
 
+Later verification on 2026-09-01 used `gh run view 33441076345 --log`. It confirmed that Wrangler `4.127.1` deployed commit `a35331b`, both Access variables, the D1 and Assets bindings, and Cloudflare version `91347d87-d549-46b5-b092-b6bf218d2b7c`. The workflow exposed no credential value.
+
 ## Production boundary
 
 The initial JWT implementation stage did not activate Access, deploy the Worker, or change production D1 data. The operator subsequently created the Worker Access application, supplied its public AUD, activated the exact-email allow policy, and verified OTP authentication in front of the existing production deployment.
 
-Local development continues through `ctx.access`. After the current repository version is deployed, production data routes will independently accept only a trusted platform identity or an application JWT matching both the configured issuer and AUD. Until then, Cloudflare Access still protects the production destination at the edge, but the repository's defense-in-depth JWT verification is not yet confirmed in production.
+Local development continues through `ctx.access`. The JWT-hardened repository version is now deployed, so production data routes independently accept only a trusted platform identity or an application JWT matching both the configured issuer and AUD. The deployment log confirms the code and variables reached Cloudflare; a fresh authenticated browser test remains required to mark runtime acceptance complete.
 
 ## Official references
 

@@ -11,6 +11,7 @@ An offline-first life calendar that visualizes 90 years day by day and lets you 
 - [Encryption](#encryption)
 - [Worker API](#worker-api)
 - [Browser synchronization](#browser-synchronization)
+- [Interactive life grid](#interactive-life-grid)
 - [Authentication](#authentication)
 - [Poster printing](#poster-printing)
 - [Continuous deployment](#continuous-deployment)
@@ -22,9 +23,11 @@ An offline-first life calendar that visualizes 90 years day by day and lets you 
 - local journal entries and settings stored in IndexedDB
 - timezone-aware current-day rules using the Intl API
 - responsive 90-year canvas visualization
+- interactive journal-day indicators, localized date inspection, and read-only historical entries
 - data-driven B0 landscape SVG poster and single-page PDF print stylesheet
+- visible commit version for the loaded local or deployed build
 
-Client-side encryption, the authenticated Worker API, offline-first browser-to-D1 synchronization, production D1 migrations, and Cloudflare Access protection are implemented. Production sign-in with an email one-time PIN has been verified in both private and normal browser sessions. Deployment of the latest repository version containing independent Access JWT validation remains pending.
+Client-side encryption, the authenticated Worker API, offline-first browser-to-D1 synchronization, production D1 migrations, and Cloudflare Access protection are implemented. Production sign-in with an email one-time PIN has been verified in both private and normal browser sessions. GitHub Actions run `33441076345` deployed the JWT-hardened repository version successfully on 2026-09-01; post-deployment browser acceptance remains to be repeated.
 
 ## Run locally
 
@@ -68,6 +71,10 @@ See [Worker API implementation and local validation](docs/worker-api.md) for aut
 ## Browser synchronization
 
 See [Browser synchronization](docs/browser-sync.md) for the persistent IndexedDB queue, key bootstrap, conditional uploads, incremental downloads, conflict behavior, connectivity states, and browser acceptance checklist.
+
+## Interactive life grid
+
+See [Interactive life grid and build version](docs/life-grid-interactions.md) for journal-day selection, localized `Intl` tooltips, read-only historical entries, keyboard controls, commit injection, cache versioning, tests, and browser acceptance steps.
 
 ## Authentication
 

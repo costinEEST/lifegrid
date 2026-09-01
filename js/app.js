@@ -1,7 +1,14 @@
-import { drawLifeGrid, isValidBirthDate } from "./calendar.js";
+import {
+  dateForDayIndex,
+  dayIndexAtPoint,
+  drawLifeGrid,
+  isValidBirthDate,
+  pointForDayIndex
+} from "./calendar.js";
+import { BUILD_INFO } from "./build-info.js";
 import { createKeyConfig, unlockKey } from "./crypto.js";
-import { getCryptoConfig, saveCryptoConfig } from "./db.js";
-import { displayDate, isoDateInTimeZone, millisecondsUntilDateChanges } from "./dates.js";
+import { getAllEntryRecords, getCryptoConfig, saveCryptoConfig } from "./db.js";
+import { displayDate, formatCalendarDate, isoDateInTimeZone, millisecondsUntilDateChanges } from "./dates.js";
 import { loadEntry, loadSettings, migrateLegacyPlaintext, storeEntry, storeSettings } from "./secure-store.js";
 import { renderPoster } from "./poster.js";
 import { downloadKeyConfig, enqueueEntry, enqueueProfile, synchronize } from "./sync.js";
@@ -16,6 +23,21 @@ let today = "";
 let midnightTimer;
 let autoLockTimer;
 let lastActivityAt = 0;
+let entryDates = new Set();
+let lifeGridGeometry = null;
+let selectedGridIndex = -1;
+
+function showBuildVersion() {
+  const production = BUILD_INFO.commit !== "development";
+  elements["build-version"].textContent = `Version ${BUILD_INFO.shortCommit}`;
+  if (production && BUILD_INFO.repositoryUrl) {
+    elements["build-version"].href = `${BUILD_INFO.repositoryUrl}/commit/${BUILD_INFO.commit}`;
+    elements["build-version"].title = `Open commit ${BUILD_INFO.commit}`;
+  } else {
+    elements["build-version"].removeAttribute("href");
+    elements["build-version"].removeAttribute("target");
+  }
+}
 
 function showSyncState({ status, conflicts = 0 }) {
   const labels = {
@@ -73,9 +95,20 @@ async function refreshDay() {
   const entry = await loadEntry(encryptionKey, today);
   elements.journal.value = entry?.text ?? "";
   updateCharacterCount();
+  await refreshEntryDates();
   renderLifeGrid();
   clearTimeout(midnightTimer);
   midnightTimer = setTimeout(refreshDay, millisecondsUntilDateChanges(activeTimeZone) + 500);
+}
+
+async function refreshEntryDates() {
+  if (!encryptionKey) {
+    entryDates = new Set();
+    return;
+  }
+  entryDates = new Set((await getAllEntryRecords())
+    .filter(record => !record.deletedAt && record.encrypted)
+    .map(record => record.entryDate));
 }
 
 function updateCharacterCount() {
@@ -100,6 +133,8 @@ async function handleJournalSave(event) {
     syncStatus: "pending"
   });
   await enqueueEntry(today);
+  entryDates.add(today);
+  renderLifeGrid();
   elements["save-state"].textContent = "Saved locally";
   showSyncState({ status: navigator.onLine ? "syncing" : "offline" });
   void syncNow();
@@ -111,13 +146,114 @@ function renderLifeGrid() {
   elements["life-canvas"].hidden = !valid;
   elements["poster-warning"].hidden = valid;
   elements["print-poster"].disabled = !valid;
-  if (!valid) return;
+  if (!valid) {
+    lifeGridGeometry = null;
+    hideLifeTooltip();
+    return;
+  }
   const poster = renderPoster(elements["poster-grid"], settings.birthDate, settings.lifespan, today);
   elements["poster-format-detail"].textContent = `1414 × 1000 mm · approximately ${poster.cell.toFixed(1)} mm per square`;
   if (elements["life-canvas"].clientWidth) {
-    const { lived } = drawLifeGrid(elements["life-canvas"], settings.birthDate, settings.lifespan, today);
-    elements["days-lived"].textContent = lived.toLocaleString("en");
+    lifeGridGeometry = drawLifeGrid(elements["life-canvas"], settings.birthDate, settings.lifespan, today, {
+      entryDates,
+      selectedIndex: selectedGridIndex
+    });
+    elements["days-lived"].textContent = lifeGridGeometry.lived.toLocaleString("en");
   }
+}
+
+function gridPointFromEvent(event) {
+  const bounds = elements["life-canvas"].getBoundingClientRect();
+  return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+}
+
+function showLifeTooltip(index, point) {
+  const date = dateForDayIndex(lifeGridGeometry, index);
+  if (!date || !point) return hideLifeTooltip();
+  const tooltip = elements["life-tooltip"];
+  const wrap = elements["life-canvas-wrap"];
+  const margin = 8;
+  tooltip.textContent = formatCalendarDate(date);
+  tooltip.dataset.entry = String(entryDates.has(date));
+  tooltip.hidden = false;
+  const halfWidth = tooltip.offsetWidth / 2;
+  tooltip.style.left = `${Math.min(wrap.clientWidth - halfWidth - margin, Math.max(halfWidth + margin, point.x))}px`;
+  tooltip.style.top = `${Math.max(tooltip.offsetHeight + 14, point.y)}px`;
+}
+
+function hideLifeTooltip() {
+  elements["life-tooltip"].hidden = true;
+}
+
+function indexFromPointerEvent(event) {
+  const point = gridPointFromEvent(event);
+  return { index: dayIndexAtPoint(lifeGridGeometry, point.x, point.y), point };
+}
+
+function handleLifePointerMove(event) {
+  const { index, point } = indexFromPointerEvent(event);
+  if (index < 0) return hideLifeTooltip();
+  showLifeTooltip(index, point);
+}
+
+async function openEntryAtIndex(index) {
+  const date = dateForDayIndex(lifeGridGeometry, index);
+  if (!date || !entryDates.has(date) || !encryptionKey) return;
+  const entry = await loadEntry(encryptionKey, date);
+  if (!entry) return;
+  elements["entry-dialog-date"].textContent = formatCalendarDate(date);
+  elements["entry-dialog-text"].textContent = entry.text || "This entry is empty.";
+  elements["entry-dialog-today"].hidden = date !== today;
+  if (!elements["entry-dialog"].open) elements["entry-dialog"].showModal();
+}
+
+function handleLifeClick(event) {
+  const { index } = indexFromPointerEvent(event);
+  if (index >= 0) {
+    selectGridIndex(index);
+    void openEntryAtIndex(index);
+  }
+}
+
+function selectGridIndex(index) {
+  if (!lifeGridGeometry) return;
+  selectedGridIndex = Math.max(0, Math.min(lifeGridGeometry.total - 1, index));
+  renderLifeGrid();
+  showLifeTooltip(selectedGridIndex, pointForDayIndex(lifeGridGeometry, selectedGridIndex));
+}
+
+function handleLifeFocus() {
+  if (!lifeGridGeometry) return;
+  selectGridIndex(Math.min(lifeGridGeometry.lived, lifeGridGeometry.total - 1));
+}
+
+function handleLifeKeydown(event) {
+  if (!lifeGridGeometry) return;
+  const movements = {
+    ArrowLeft: -1,
+    ArrowRight: 1,
+    ArrowUp: -lifeGridGeometry.columns,
+    ArrowDown: lifeGridGeometry.columns
+  };
+  if (event.key in movements) {
+    event.preventDefault();
+    selectGridIndex(selectedGridIndex + movements[event.key]);
+  } else if (event.key === "Home") {
+    event.preventDefault();
+    selectGridIndex(0);
+  } else if (event.key === "End") {
+    event.preventDefault();
+    selectGridIndex(lifeGridGeometry.total - 1);
+  } else if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    void openEntryAtIndex(selectedGridIndex);
+  }
+}
+
+function handleLifeBlur() {
+  selectedGridIndex = -1;
+  hideLifeTooltip();
+  renderLifeGrid();
 }
 
 function populateSettings() {
@@ -202,12 +338,17 @@ function clearPasswordFields() {
 function lockApplication() {
   encryptionKey = null;
   settings = { birthDate: "", lifespan: 90, timezoneMode: "automatic", timezone: "Europe/Bucharest" };
+  entryDates = new Set();
+  lifeGridGeometry = null;
+  selectedGridIndex = -1;
   clearTimeout(autoLockTimer);
   clearTimeout(midnightTimer);
   elements.journal.value = "";
   elements["birth-date"].value = "";
   const context = elements["life-canvas"].getContext("2d");
   context.clearRect(0, 0, elements["life-canvas"].width, elements["life-canvas"].height);
+  if (elements["entry-dialog"].open) elements["entry-dialog"].close();
+  hideLifeTooltip();
   clearPasswordFields();
   showSecurityPanel("unlock");
 }
@@ -298,6 +439,7 @@ async function handleSecurityUnlock(event) {
 }
 
 async function init() {
+  showBuildVersion();
   if (!globalThis.crypto?.subtle || !globalThis.indexedDB) throw new Error("Required secure storage APIs are unavailable");
   let config = await getCryptoConfig();
   if (!config) {
@@ -327,6 +469,16 @@ elements["security-unlock-form"].addEventListener("submit", handleSecurityUnlock
 elements["lock-app"].addEventListener("click", lockApplication);
 document.querySelectorAll('[name="timezoneMode"]').forEach(radio => radio.addEventListener("change", toggleTimezoneField));
 elements["print-poster"].addEventListener("click", () => window.print());
+elements["life-canvas"].addEventListener("pointermove", handleLifePointerMove);
+elements["life-canvas"].addEventListener("pointerleave", hideLifeTooltip);
+elements["life-canvas"].addEventListener("click", handleLifeClick);
+elements["life-canvas"].addEventListener("focus", handleLifeFocus);
+elements["life-canvas"].addEventListener("keydown", handleLifeKeydown);
+elements["life-canvas"].addEventListener("blur", handleLifeBlur);
+elements["entry-dialog-today"].addEventListener("click", () => {
+  elements["entry-dialog"].close();
+  location.hash = "today";
+});
 
 init().catch(error => {
   console.error(error);

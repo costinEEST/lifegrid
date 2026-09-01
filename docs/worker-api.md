@@ -187,4 +187,4 @@ Recorded result on 2026-08-30:
 
 ## Production boundary
 
-No remote migration or deployment was performed during this API implementation stage. Production was subsequently migrated and deployed after the local API, encryption, and synchronization checks passed. Cloudflare Access now protects the Worker with an exact-email allow policy. The newer defense-in-depth JWT implementation exists in the repository, but the deployment history confirms that this latest version still needs a production deployment.
+No remote migration or deployment was performed during this API implementation stage. Production was subsequently migrated and deployed after the local API, encryption, and synchronization checks passed. Cloudflare Access protects the Worker with an exact-email allow policy, and GitHub Actions run `33441076345` deployed the newer defense-in-depth JWT implementation successfully on 2026-09-01. A repeated authenticated browser test remains pending.
