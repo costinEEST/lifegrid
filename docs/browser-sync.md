@@ -9,6 +9,7 @@ This document describes the offline-first IndexedDB-to-D1 synchronization layer 
 - [IndexedDB version 3](#indexeddb-version-3)
 - [Key configuration bootstrap](#key-configuration-bootstrap)
 - [Upload and download order](#upload-and-download-order)
+- [Editor drafts and day rollover](#editor-drafts-and-day-rollover)
 - [Conflict behavior](#conflict-behavior)
 - [Connectivity and interface states](#connectivity-and-interface-states)
 - [Implementation steps](#implementation-steps)
@@ -80,6 +81,16 @@ Each synchronization pass:
 
 Concurrent synchronization calls share one active promise, preventing duplicate upload loops.
 
+## Editor drafts and day rollover
+
+The Today editor distinguishes an in-memory draft from a saved encrypted entry. Typing marks the editor as **Unsaved changes**, but does not write the draft to IndexedDB or enqueue it for D1. **Save today** remains the normal persistence boundary. After an explicit save, the text stays visible and can be edited again; further typing creates a new unsaved draft.
+
+Same-day refreshes caused by tab visibility, settings refresh, or synchronization do not replace an unsaved draft with the last IndexedDB value. A saved, clean editor may still reload remote or local changes normally.
+
+When the configured timezone advances to a new calendar day while LifeGrid is open and unlocked, a modified previous-day draft is encrypted under its original date and timezone, saved locally, and queued for synchronization before the new day is loaded. The editor is briefly disabled during that local write so no late keystroke can be lost between snapshot and rollover. The new textarea is empty unless that date already has an entry. If the automatic local write fails, LifeGrid keeps the previous text visible and retries the rollover instead of clearing it.
+
+This rollover guarantee applies only while the application remains open and unlocked. Closing or reloading the page, or allowing the 15-minute security lock to discard the in-memory key, cannot preserve a draft that was never explicitly saved. This is intentional: ordinary drafts are not silently persisted during the day. Press **Save today** before closing the page or leaving it inactive.
+
 ## Conflict behavior
 
 A Worker `409` marks the queue item and local entity as `conflict`, and the local encrypted record is preserved. Later synchronization passes may read the remote encrypted payload to distinguish an already-completed identical upload from a genuine conflict, but never overwrite a different payload automatically.
@@ -116,6 +127,9 @@ The service worker does not intercept or cache `/api/*` responses. Static assets
 10. Remove only the inert API fixtures created by the preceding local Worker test.
 11. Run syntax, test, build, dry-run, and whitespace validation.
 12. Diagnose and repair the browser-observed duplicate-request false conflict by making upload acknowledgement idempotent.
+13. Track the editor date, timezone, and dirty state so same-day refreshes preserve unsaved text.
+14. Save a modified previous day before loading the next calendar day.
+15. Serialize concurrent day refreshes and add regression tests for all refresh decisions.
 
 ## Commands executed
 
@@ -180,6 +194,29 @@ Recorded result on 2026-08-30:
 - the whitespace check passed;
 - Git listed only the intended synchronization, UI, service-worker, test, and documentation changes.
 
+### 5. Validate draft preservation and day rollover
+
+```sh
+sed -n '1,180p' js/secure-store.js
+sed -n '1,130p' js/db.js
+sed -n '1,130p' js/dates.js
+sed -n '1,280p' tests/calendar.test.mjs
+sed -n '1,280p' docs/browser-sync.md
+sed -n '1,240p' docs/life-grid-interactions.md
+git status -sb
+for file in js/*.js worker/*.js scripts/*.mjs tests/*.mjs sw.js; do
+  node --check "$file" || exit 1
+done
+npm test
+npm run build
+rg -n "editor-state|save-and-load|Previous day saved automatically" dist js tests
+npm run deploy:dry-run
+git diff --check
+git status --short
+```
+
+Recorded result on 2026-09-02: syntax validation passed, all 35 automated tests passed, the static build included `editor-state.js`, the generated service worker precached the module, and the whitespace check passed. Wrangler `4.127.1` read 18 assets, reported the expected `DB`, `ASSETS`, `TEAM_DOMAIN`, and `POLICY_AUD` bindings, and exited in dry-run mode without deploying. The restricted environment prevented Wrangler from writing its optional debug log under the macOS user preferences directory, but did not prevent the dry-run from completing. The four new regression tests cover preserving a same-day draft, reloading a clean same-day editor, saving a dirty previous day before rollover, and loading a new day without an unnecessary save.
+
 ## Browser acceptance checklist
 
 Run `npm run dev`, then test with the existing browser profile:
@@ -196,6 +233,9 @@ Run `npm run dev`, then test with the existing browser profile:
 10. inspect the console for uncaught errors;
 11. inspect local D1 and confirm it contains ciphertext but no journal text or birth date;
 12. confirm no `/api/*` response was served from the service-worker cache.
+13. type without saving, switch to another browser tab and back, and confirm the draft remains unchanged;
+14. save, continue editing, switch tabs, and confirm the newer unsaved edit remains visible;
+15. for rollover testing, temporarily select a timezone about to cross midnight, leave LifeGrid open and unlocked, and confirm the previous draft is saved before the new editor is loaded.
 
 This checklist requires a real browser; Node.js tests alone do not mark it complete. The recorded browser result appears below.
 

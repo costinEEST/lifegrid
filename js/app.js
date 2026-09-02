@@ -9,6 +9,7 @@ import { BUILD_INFO } from "./build-info.js";
 import { createKeyConfig, unlockKey } from "./crypto.js";
 import { getAllEntryRecords, getCryptoConfig, saveCryptoConfig } from "./db.js";
 import { displayDate, formatCalendarDate, isoDateInTimeZone, millisecondsUntilDateChanges } from "./dates.js";
+import { editorRefreshAction } from "./editor-state.js";
 import { loadEntry, loadSettings, migrateLegacyPlaintext, storeEntry, storeSettings } from "./secure-store.js";
 import { renderPoster } from "./poster.js";
 import { downloadKeyConfig, enqueueEntry, enqueueProfile, synchronize } from "./sync.js";
@@ -26,6 +27,10 @@ let lastActivityAt = 0;
 let entryDates = new Set();
 let lifeGridGeometry = null;
 let selectedGridIndex = -1;
+let editorDate = "";
+let editorTimeZone = "";
+let editorDirty = false;
+let dayRefreshPromise = null;
 
 function showBuildVersion() {
   const production = BUILD_INFO.commit !== "development";
@@ -84,21 +89,67 @@ function resolveTimeZone() {
   elements["location-label"].textContent = activeTimeZone.replace("_", " ");
 }
 
-async function refreshDay() {
+async function persistJournalEntry(entryDate, timezone, text) {
+  await storeEntry(encryptionKey, {
+    entryDate,
+    timezone,
+    text: text.trim(),
+    updatedAt: new Date().toISOString(),
+    syncStatus: "pending"
+  });
+  await enqueueEntry(entryDate);
+  entryDates.add(entryDate);
+}
+
+async function refreshDayOnce() {
   resolveTimeZone();
-  today = isoDateInTimeZone(new Date(), activeTimeZone);
+  const nextToday = isoDateInTimeZone(new Date(), activeTimeZone);
+  const refreshAction = editorRefreshAction({ editorDate, nextDate: nextToday, dirty: editorDirty });
+  if (encryptionKey && refreshAction === "save-and-load") {
+    const previousDate = editorDate;
+    const previousTimeZone = editorTimeZone;
+    const previousText = elements.journal.value;
+    elements.journal.disabled = true;
+    try {
+      await persistJournalEntry(previousDate, previousTimeZone, previousText);
+      editorDirty = false;
+      elements["save-state"].textContent = "Previous day saved automatically";
+      showSyncState({ status: navigator.onLine ? "syncing" : "offline" });
+      void syncNow();
+    } catch (error) {
+      console.error("Automatic day rollover save failed", error);
+      elements["save-state"].textContent = "Could not save the previous day";
+      clearTimeout(midnightTimer);
+      midnightTimer = setTimeout(refreshDay, 60_000);
+      return;
+    } finally {
+      elements.journal.disabled = false;
+    }
+  }
+  today = nextToday;
   const shown = displayDate(today, activeTimeZone);
   elements["today-weekday"].textContent = `${shown.weekday},`;
   elements["today-date"].textContent = shown.date;
   elements["lock-label"].textContent = `The day follows ${activeTimeZone} and cannot be edited afterwards.`;
   if (!encryptionKey) return;
-  const entry = await loadEntry(encryptionKey, today);
-  elements.journal.value = entry?.text ?? "";
-  updateCharacterCount();
+  if (refreshAction !== "preserve") {
+    const entry = await loadEntry(encryptionKey, today);
+    elements.journal.value = entry?.text ?? "";
+    editorDate = today;
+    editorTimeZone = activeTimeZone;
+    editorDirty = false;
+    updateCharacterCount();
+  }
   await refreshEntryDates();
   renderLifeGrid();
   clearTimeout(midnightTimer);
   midnightTimer = setTimeout(refreshDay, millisecondsUntilDateChanges(activeTimeZone) + 500);
+}
+
+function refreshDay() {
+  if (dayRefreshPromise) return dayRefreshPromise;
+  dayRefreshPromise = refreshDayOnce().finally(() => { dayRefreshPromise = null; });
+  return dayRefreshPromise;
 }
 
 async function refreshEntryDates() {
@@ -118,24 +169,19 @@ function updateCharacterCount() {
 async function handleJournalSave(event) {
   event.preventDefault();
   const actualToday = isoDateInTimeZone(new Date(), activeTimeZone);
-  if (actualToday !== today) {
+  if (actualToday !== editorDate) {
     await refreshDay();
     elements["save-state"].textContent = "The previous day is now locked";
     return;
   }
   elements["save-state"].textContent = "Saving…";
   if (!encryptionKey) return lockApplication();
-  await storeEntry(encryptionKey, {
-    entryDate: today,
-    timezone: activeTimeZone,
-    text: elements.journal.value.trim(),
-    updatedAt: new Date().toISOString(),
-    syncStatus: "pending"
-  });
-  await enqueueEntry(today);
-  entryDates.add(today);
+  const savedDate = editorDate;
+  const savedText = elements.journal.value;
+  await persistJournalEntry(savedDate, editorTimeZone, savedText);
+  if (editorDate === savedDate && elements.journal.value === savedText) editorDirty = false;
   renderLifeGrid();
-  elements["save-state"].textContent = "Saved locally";
+  elements["save-state"].textContent = editorDirty ? "Unsaved changes" : "Saved locally";
   showSyncState({ status: navigator.onLine ? "syncing" : "offline" });
   void syncNow();
 }
@@ -341,6 +387,9 @@ function lockApplication() {
   entryDates = new Set();
   lifeGridGeometry = null;
   selectedGridIndex = -1;
+  editorDate = "";
+  editorTimeZone = "";
+  editorDirty = false;
   clearTimeout(autoLockTimer);
   clearTimeout(midnightTimer);
   elements.journal.value = "";
@@ -461,7 +510,11 @@ document.addEventListener("visibilitychange", handleVisibilityChange);
 for (const eventName of ["pointerdown", "keydown"]) {
   document.addEventListener(eventName, scheduleAutoLock, { passive: true });
 }
-elements.journal.addEventListener("input", updateCharacterCount);
+elements.journal.addEventListener("input", () => {
+  editorDirty = true;
+  elements["save-state"].textContent = "Unsaved changes";
+  updateCharacterCount();
+});
 elements["journal-form"].addEventListener("submit", handleJournalSave);
 elements["settings-form"].addEventListener("submit", handleSettingsSave);
 elements["security-setup-form"].addEventListener("submit", handleSecuritySetup);

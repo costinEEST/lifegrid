@@ -21,6 +21,7 @@ An offline-first life calendar that visualizes 90 years day by day and lets you 
 - Vanilla HTML, CSS, and JavaScript with no runtime dependencies
 - installable PWA with an offline app shell
 - local journal entries and settings stored in IndexedDB
+- explicit daily saves with protected in-memory drafts and automatic unlocked day rollover
 - timezone-aware current-day rules using the Intl API
 - responsive 90-year canvas visualization
 - interactive journal-day indicators, localized date inspection, and read-only historical entries
